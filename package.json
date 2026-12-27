@@ -1,6 +1,6 @@
 {
   "name": "bilibili-tampermonkey-vue",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "ZError 题库上传脚本与本地开发环境",
   "type": "module",
   "scripts": {

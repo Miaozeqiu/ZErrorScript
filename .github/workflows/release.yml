@@ -1,0 +1,90 @@
+name: Release userscript
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the validated build from master
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: userscript-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=registry.npmmirror.com
+      - name: Set the version for both the sidebar and the userscript header
+        id: version
+        run: |
+          version=$(node dev/release-version.js "$GITHUB_RUN_NUMBER")
+          npm version "$version" --allow-same-version --no-git-tag-version --ignore-scripts
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - run: npm test
+      - run: npm run build
+      - name: Check the installer
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          asset="$RUNNER_TEMP/zerror.user.js"
+          cp dist/bilibili-window.user.js "$asset"
+          node --check "$asset"
+          test "$(awk '/^\/\/ @version / {print "v"$3}' "$asset")" = "$TAG"
+          if grep -Eq '127\.0\.0\.1|__zerrorOnDispose|X-ZError-Preview' "$asset"; then
+            echo "::error::The release contains local development code"
+            exit 1
+          fi
+          sha256sum "$asset"
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on master. Its run will publish the release."
+            exit 0
+          fi
+
+          asset="$RUNNER_TEMP/zerror.user.js"
+          if ! release=$(gh release view "$TAG" --json targetCommitish,isDraft,assets); then
+            notes=(--generate-notes)
+            if [[ -f ".github/releases/$TAG.md" ]]; then
+              notes=(--notes-file ".github/releases/$TAG.md")
+            fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "ZError 题库上传 ${TAG#v}" "${notes[@]}" --draft
+            release=$(gh release view "$TAG" --json targetCommitish,isDraft,assets)
+          fi
+          if ! jq -e --arg sha "$GITHUB_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null; then
+            echo "::error::Release $TAG targets a different commit."
+            exit 1
+          fi
+
+          if jq -e '.isDraft' <<< "$release" >/dev/null; then
+            gh release upload "$TAG" "$asset" --clobber
+          fi
+          digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+          gh release view "$TAG" --json assets | jq -e --arg digest "$digest" \
+            'any(.assets[]; .name == "zerror.user.js" and .state == "uploaded" and .digest == $digest)'
+          if jq -e '.isDraft' <<< "$release" >/dev/null; then
+            gh release edit "$TAG" --draft=false --latest
+          fi

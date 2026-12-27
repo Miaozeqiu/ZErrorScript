@@ -1,4 +1,10 @@
-# ZError 题库上传脚本
+# ZError 题库上传
+
+[脚本猫安装](https://scriptcat.org/zh-CN/script-show-page/5270) · [GitHub 正式版下载](https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js) · [版本记录](https://github.com/Miaozeqiu/ZErrorScript/releases)
+
+用脚本管理器安装后，打开学习通、中国大学 MOOC 或智慧职教的题目页即可使用。已经安装过的用户只需更新一次，避免同时启用多个版本。整理和导出题目无需登录 ZError，上传到校园题库需要登录并选择课程和试卷。
+
+## 开发环境
 
 使用 Node.js 20 或更高版本。在项目根目录首次运行 `npm ci` 安装依赖。
 
@@ -29,7 +35,7 @@
 ## 在 Edge 和脚本猫中开发
 
 1. 运行 `npm run dev`，等终端显示构建已就绪。
-2. 首次使用时，在 Edge 打开[安装开发加载器](http://127.0.0.1:5197/zerror-dev.user.js)。在脚本猫里启用「ZError 开发加载器」，停用「ZError题库上传脚本」，避免重复运行。两者的登录状态和偏好分别保存。
+2. 首次使用时，在 Edge 打开[安装开发加载器](http://127.0.0.1:5197/zerror-dev.user.js)。在脚本猫里启用「ZError 开发加载器」，停用「ZError题库上传」，避免重复运行。如果安装过名为「ZError题库上传脚本」的本地测试版，也请将它停用。各版本的登录状态和偏好分别保存。
 3. 打开匹配的 HTTPS 页面，例如[中国大学 MOOC](https://www.icourse163.org/)。安装加载器前已打开的页面需要刷新一次。
 4. 编辑 `src/` 下的 Vue、JS 或 CSS 文件并保存。Vite 构建成功后，加载器会卸载旧实例并挂载新实例，宿主网页不会刷新。
 
@@ -81,3 +87,4 @@
 - `npm test` 检查学习通样例解析、单题和批量写入、重复导入、组合题重试，以及开发加载器的签名校验、缓存回退、实例卸载和权限隔离。
 - `npm run build` 生成可独立安装的 `dist/bilibili-window.user.js`，不依赖开发服务或本机密钥。
 - `npm run build:pack` 兼容原打包流程，额外通过 Python 3 生成根目录下的 `bilibili-window-packed.user.js`。
+- 见[自动发版与脚本站同步](.github/RELEASE.md)。

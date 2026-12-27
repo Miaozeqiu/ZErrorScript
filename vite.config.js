@@ -5,6 +5,9 @@ import { resolve } from 'path'
 import { version } from './package.json'
 
 const icon = readFileSync(resolve(__dirname, 'src/assets/panel/monkey-32.png'), 'base64')
+// 保持脚本站 5270 现有脚本的安装标识和更新来源。
+const scriptName = 'ZError题库上传'
+const installURL = `https://scriptcat.org/scripts/code/5270/${encodeURIComponent(scriptName)}.user.js`
 
 // 在转译完成后写入脚本头，避免 esbuild 删除 @match、@grant 等注释。
 function userscript({ banner }) {
@@ -20,16 +23,18 @@ function userscript({ banner }) {
   }
 }
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   plugins: [
     vue(),
     userscript({
       banner: `// ==UserScript==
-// @name         ZError题库上传脚本
+// @name         ${scriptName}
 // @namespace    http://tampermonkey.net/
 // @version      ${version}
-// @description  ZError题库上传脚本，支持学习通，智慧职教，mooc等平台题目解析与上传
+// @description  解析学习通、中国大学 MOOC 和智慧职教的题目，跨页面整理清单，导出 Word、Excel、PDF、TXT、JSON 或上传到 ZError 校园题库。
 // @author       ZError
+// @homepageURL  https://github.com/Miaozeqiu/ZErrorScript
+// @supportURL   https://github.com/Miaozeqiu/ZErrorScript/issues
 // @match        *://*.chaoxing.com/*
 // @match        *://*.icourse163.org/*
 // @match        *://*.zerror.cc/*
@@ -50,7 +55,9 @@ export default defineConfig(({ command }) => ({
 // @connect      p.ananas.chaoxing.com
 // @run-at       document-start
 // @license      MIT
-// @icon         data:image/png;base64,${icon}
+// @icon         data:image/png;base64,${icon}${mode === 'loader' ? '' : `
+// @downloadURL  ${installURL}
+// @updateURL    ${installURL}`}
 // ==/UserScript==`
     })
   ],
