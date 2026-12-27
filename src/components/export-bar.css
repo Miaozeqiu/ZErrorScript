@@ -106,17 +106,21 @@
 }
 #zerror-window-root .ze-export-row .ze-export-clear { color: #8b431e; }
 #zerror-window-root .ze-export-choices button {
-  flex: 1 1 auto;
+  /* 先留足各自的文案宽度，再分配剩余空间。放不下时整颗按钮换行。 */
+  flex: 1 0 auto;
+  max-width: 100%;
   min-height: 34px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-#zerror-window-root .ze-export-choices .ze-export-ignore {
+#zerror-window-root .ze-sidebar-actions .ze-export-ignore {
   flex: 0 0 auto;
   padding-inline: 6px;
   color: var(--ze-ink);
   box-shadow: none;
   background: transparent;
 }
-#zerror-window-root .ze-export-choices .ze-export-ignore:hover { text-decoration: underline; }
+#zerror-window-root .ze-sidebar-actions .ze-export-ignore:hover { text-decoration: underline; }
 #zerror-window-root .ze-export-choices .ze-export-add {
   flex-grow: 2;
   color: #944318;
@@ -148,7 +152,7 @@
 #zerror-window-root .ze-list-empty .ze-export-notice { font-size: 15px; }
 #zerror-window-root .ze-list-empty .ze-export-choices button,
 #zerror-window-root .ze-list-empty .ze-export-use-page { min-height: 40px; font-size: 15px; }
-#zerror-window-root .ze-list-empty .ze-export-ignore { flex: 1; }
+#zerror-window-root .ze-list-empty .ze-export-choices { gap: 10px; }
 #zerror-window-root .ze-list-empty .ze-export-use-page {
   color: #914519;
   background: var(--ze-apply);

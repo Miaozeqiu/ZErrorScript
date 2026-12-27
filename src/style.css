@@ -293,7 +293,7 @@
   to { opacity: 1; transform: none; }
 }
 
-/* 与小熊猫面板相同的九宫格材质，圆角和投影不随按钮宽度拉伸。 */
+/* 九宫格材质让圆角和投影不随按钮宽度拉伸。 */
 #zerror-window-root .ze-cap {
   position: relative;
   isolation: isolate;

@@ -1,7 +1,10 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'path'
 import { version } from './package.json'
+
+const icon = readFileSync(resolve(__dirname, 'src/assets/panel/monkey-32.png'), 'base64')
 
 // 在转译完成后写入脚本头，避免 esbuild 删除 @match、@grant 等注释。
 function userscript({ banner }) {
@@ -47,7 +50,7 @@ export default defineConfig(({ command }) => ({
 // @connect      p.ananas.chaoxing.com
 // @run-at       document-start
 // @license      MIT
-// @icon         https://cdn.zerror.cc/images/ZError_32x32.ico
+// @icon         data:image/png;base64,${icon}
 // ==/UserScript==`
     })
   ],

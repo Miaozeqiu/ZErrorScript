@@ -604,8 +604,11 @@ test('dev:local 预览和全卷重复时均可导出，单题及批量保存后�
   await waitForNewQuestions(document, 4, blocked)
   assertEmptyList(document)
   assert.equal(by('.ze-sidebar').dataset.state, 'collapsed')
+  const launcherAvatar = by('.ze-launcher img').src
+  assert.match(launcherAvatar, /^data:image\//)
   by('[aria-label="展开侧边栏"]').click()
   await until(() => by('.ze-sidebar').dataset.state === 'expanded')
+  assert.equal(by('.ze-avatar').src, launcherAvatar)
   await addFirstBatch(document, 4, blocked)
   assert.match(items()[3].querySelector('.ze-preview-answer').textContent, /暂无答案/)
   fourth.querySelector('.rightAnswerContent').textContent = '错'
@@ -1231,7 +1234,9 @@ test('正式版未登录可预览并导出材料、多个填空和无答案题�
     calls.push(url)
     return Response.json([])
   }
-  window.eval(bundle.output.find(chunk => chunk.isEntry).code)
+  const script = bundle.output.find(chunk => chunk.isEntry).code
+  assert.match(script, /^\/\/ @icon\s+data:image\/png;base64,iVBORw0KGgo/m)
+  window.eval(script)
   await waitFor(window.document, () => by('.ze-nav button[aria-label="题目清单"]'))
   by('.ze-nav button[aria-label="题目清单"]').click()
   await addFirstBatch(window.document, 2)

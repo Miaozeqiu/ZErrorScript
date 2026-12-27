@@ -9,11 +9,11 @@
       aria-expanded="false" @click="setCollapsed(false)"
     >
       <PanelIcon name="expand" :size="14" />
-      <img :src="panda" alt="" />
+      <img :src="avatar" alt="" draggable="false" />
     </button>
     <div id="zerror-sidebar-content" class="ze-dock" :inert="collapsed || undefined">
       <div class="ze-header" :inert="$slots.overlay ? true : undefined">
-        <img class="ze-avatar" :src="panda" alt="" draggable="false" />
+        <img class="ze-avatar" :src="avatar" alt="" draggable="false" />
         <span class="ze-title">ZError 题库</span>
         <small>v{{ version }}</small>
         <button
@@ -48,7 +48,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PanelIcon from './PanelIcon.js'
-import panda from '../assets/panel/panda.jpg'
+import avatar from '../assets/panel/monkey.jpg'
 import { version } from '../../package.json'
 import { getSavedWindowState, saveWindowState } from '../utils/preference.js'
 
