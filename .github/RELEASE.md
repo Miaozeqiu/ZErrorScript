@@ -8,7 +8,7 @@
 
 ## 脚本站同步
 
-[脚本猫 5270](https://scriptcat.org/zh-CN/script-show-page/5270/manage) 和 Greasy Fork 都使用 GitHub 最新正式版的固定安装地址作为同步源。
+[脚本猫 5270](https://scriptcat.org/zh-CN/script-show-page/5270/manage) 和 [Greasy Fork 613227](https://greasyfork.org/zh-CN/scripts/613227) 都已开启定期自动同步，使用 GitHub 最新正式版的固定安装地址作为同步源。
 
 ```
 https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js

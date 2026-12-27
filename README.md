@@ -1,12 +1,10 @@
 # ZError 题库上传
 
-[脚本猫安装](https://scriptcat.org/zh-CN/script-show-page/5270) · [GitHub 正式版下载](https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js) · [版本记录](https://github.com/Miaozeqiu/ZErrorScript/releases)
+[脚本猫安装](https://scriptcat.org/zh-CN/script-show-page/5270) · [Greasy Fork 安装](https://greasyfork.org/zh-CN/scripts/613227) · [GitHub 正式版下载](https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js) · [版本记录](https://github.com/Miaozeqiu/ZErrorScript/releases)
 
 用脚本管理器安装后，打开学习通、中国大学 MOOC 或智慧职教的题目页即可使用。已经安装过的用户只需更新一次，避免同时启用多个版本。整理和导出题目无需登录 ZError，上传到校园题库需要登录并选择课程和试卷。
 
-## 开发环境
-
-使用 Node.js 20 或更高版本。在项目根目录首次运行 `npm ci` 安装依赖。
+从 1.0.8 升级前，请先处理旧版暂存区里需要的题目。旧版自动收集的题目不会自动加入新清单。
 
 ## 在侧栏整理题目
 
@@ -33,6 +31,8 @@
 在没有题目的页面，也能查看、导出和上传已确认的清单。若其他页面修改了清单，未确认的上传弹窗会关闭，请重新核对数量。已开始的上传只处理本次确认的题目，结束后立即显示最新清单。
 
 ## 在 Edge 和脚本猫中开发
+
+使用 Node.js 20 或更高版本。在项目根目录首次运行 `npm ci` 安装依赖。
 
 1. 运行 `npm run dev`，等终端显示构建已就绪。
 2. 首次使用时，在 Edge 打开[安装开发加载器](http://127.0.0.1:5197/zerror-dev.user.js)。在脚本猫里启用「ZError 开发加载器」，停用「ZError题库上传」，避免重复运行。如果安装过名为「ZError题库上传脚本」的本地测试版，也请将它停用。各版本的登录状态和偏好分别保存。
