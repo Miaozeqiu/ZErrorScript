@@ -4,31 +4,8 @@
  * 用于解析题目内容、选项和答案
  */
 
-// 注入样式
-const injectStyles = () => {
-  const styleId = 'zerror-zhihuizhijiao-parser-styles';
-  if (document.getElementById(styleId)) return;
-
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = `
-    .zerror-parser-marker {
-      display: inline-block;
-      margin-left: 10px;
-      padding: 4px 8px;
-      background-color: #e0f2fe;
-      color: #0284c7;
-      border-radius: 4px;
-      font-size: 12px;
-      cursor: pointer;
-      border: 1px solid #bae6fd;
-    }
-    .zerror-parser-marker:hover {
-      background-color: #bae6fd;
-    }
-  `;
-  document.head.appendChild(style);
-};
+import { clearQuestionUI, renderQuestion } from '../ui.js';
+import { loadExistingQuestions, addQuestionToExam } from '../chaoxing/import.js';
 
 // 提取文本内容
 const extractContent = (element) => {
@@ -171,191 +148,26 @@ const parseQuestion = (questionEl) => {
   }
 };
 
-// 添加题目到试卷 (复用逻辑)
-const addQuestionToExam = async (data, context) => {
-  const { token, courseId, folderId } = context;
-  if (!token) {
-    alert('请先登录');
-    return 'error';
-  }
-  
-  // 1. 获取现有题目进行查重 (context.existingQuestions 应由调用者填充或首次获取)
-  let existingQuestions = context.existingQuestions || [];
-  
-  if (existingQuestions.length === 0) {
-    try {
-      const existingRes = await fetch(`https://campuses.zerror.cc/folders/${folderId}/questions`, {
-        headers: { Authorization: token }
-      });
-      if (existingRes.ok) {
-        existingQuestions = await existingRes.json();
-        context.existingQuestions = existingQuestions;
-      }
-    } catch (e) {
-      console.error('查重失败:', e);
-    }
-  }
-
-  const existingQuestion = existingQuestions.find(q => q.Content === data.title);
-  if (existingQuestion) {
-    // 检查是否需要更新答案
-    if (data.answer && data.answer !== '未找到答案' && existingQuestion.Answer !== data.answer) {
-        try {
-            console.log(`更新题目 ${existingQuestion.ID} 的答案`);
-            const updatePayload = {
-                content: data.title,
-                answer: data.answer,
-                options: JSON.stringify(data.options),
-                type: data.type
-            };
-            
-            const updateRes = await fetch(`https://campuses.zerror.cc/questions/${existingQuestion.ID}`, {
-                method: 'PUT',
-                headers: { 
-                    'Content-Type': 'application/json',
-                    Authorization: token 
-                },
-                body: JSON.stringify(updatePayload)
-            });
-            
-            if (updateRes.ok) {
-                // 更新本地缓存
-                existingQuestion.Answer = data.answer;
-                return 'updated';
-            }
-        } catch (e) {
-            console.error('更新题目失败:', e);
-        }
-    }
-    return 'duplicate';
-  }
-
-  // 2. 上传新题目
-  try {
-    const payload = {
-      type: data.type,
-      content: data.title,
-      answer: data.answer,
-      options: JSON.stringify(data.options),
-      add_to_top: false,
-      question_bank_id: parseInt(folderId)
-    };
-
-    const response = await fetch(`https://campuses.zerror.cc/courses/${courseId}/questions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: token
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (response.ok) {
-      // 添加到本地缓存，避免重复上传
-      context.existingQuestions.push({
-          Content: data.title,
-          Answer: data.answer,
-          ID: 'temp_' + Date.now() // 临时ID
-      });
-      return 'success';
-    } else {
-      console.error('上传失败:', await response.text());
-      return 'error';
-    }
-  } catch (error) {
-    console.error('上传出错:', error);
-    return 'error';
-  }
-};
-
 export const initZhihuiZhijiaoParser = async (context = {}) => {
   console.log('正在使用解析器: 智慧职教 (icve.com.cn)');
-  injectStyles();
 
-  // 预先获取试卷题目进行缓存
-  if (context.token && context.folderId && !context.existingQuestions) {
-    try {
-      const existingRes = await fetch(`https://campus.zerror.cc/folders/${context.folderId}/questions`, {
-        headers: { Authorization: context.token }
-      });
-      if (existingRes.ok) {
-        context.existingQuestions = await existingRes.json();
-        console.log(`已加载 ${context.existingQuestions.length} 道现有题目`);
-      }
-    } catch (e) {
-      console.error('加载现有题目失败:', e);
-      context.existingQuestions = [];
-    }
-  }
-  
-  const questionEls = document.querySelectorAll('.subjectDet');
+  if (!context.previewOnly) await loadExistingQuestions(context);
+  if (context.isCurrent?.() === false) return { count: 0, questions: [] };
+
+  const questionEls = (context.doc || document).querySelectorAll('.subjectDet');
   const questions = [];
   
   questionEls.forEach(el => {
+    clearQuestionUI(el);
     const q = parseQuestion(el);
-    if (q) {
-      questions.push(q);
-      
-      // 在题目旁添加标记
-      const titleEl = el.querySelector('.seeTitle');
-      if (titleEl && !titleEl.querySelector('.zerror-parser-marker')) {
-        const marker = document.createElement('span');
-        marker.className = 'zerror-parser-marker';
-        marker.innerText = q.answer !== '未找到答案' ? '已解析 (有答案)' : '已解析 (无答案)';
-        titleEl.appendChild(marker);
+    if (!q) return;
+    questions.push(q);
 
-        // 添加操作按钮 (显示在外面)
-        if (context && context.token && context.courseId && context.folderId) {
-            // 检查题目是否已添加
-            let isAdded = false;
-            if (context.existingQuestions) {
-                isAdded = context.existingQuestions.some(existing => existing.Content === q.title);
-            }
-
-            const btn = document.createElement('span');
-            btn.className = 'zerror-parser-marker'; // 复用样式，或者新建 .zerror-parser-btn
-            btn.style.marginLeft = '10px';
-            btn.style.cursor = 'pointer';
-            
-            if (isAdded) {
-                btn.innerText = '已存在';
-                btn.style.backgroundColor = '#ea580c';
-                btn.style.color = '#fff';
-                btn.style.borderColor = '#ea580c';
-            } else {
-                btn.innerText = '上传';
-                btn.style.backgroundColor = '#16a34a';
-                btn.style.color = '#fff';
-                btn.style.borderColor = '#16a34a';
-                
-                btn.onclick = async (e) => {
-                    e.stopPropagation();
-                    btn.innerText = '处理中...';
-                    const result = await addQuestionToExam(q, context);
-                    
-                    if (result === 'success') {
-                        btn.innerText = '已上传';
-                        btn.style.backgroundColor = '#ea580c';
-                        btn.style.borderColor = '#ea580c';
-                        // 移除点击事件
-                        btn.onclick = null;
-                    } else if (result === 'updated') {
-                        btn.innerText = '已更新';
-                        btn.style.backgroundColor = '#ea580c';
-                        btn.style.borderColor = '#ea580c';
-                    } else if (result === 'duplicate') {
-                        btn.innerText = '已存在';
-                        btn.style.backgroundColor = '#ea580c';
-                        btn.style.borderColor = '#ea580c';
-                    } else {
-                        btn.innerText = '重试';
-                    }
-                };
-            }
-            titleEl.appendChild(btn);
-        }
-      }
-    }
+    const title = el.querySelector('.seeTitle');
+    renderQuestion(title, q, context, addQuestionToExam, {
+      prefix: 'zerror-parser',
+      insertPanel: panel => (title.closest('.titleBox') || title).after(panel),
+    });
   });
 
   return {

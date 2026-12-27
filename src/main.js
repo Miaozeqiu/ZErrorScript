@@ -1,9 +1,17 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import css from './style.css?inline'
+import { localBankEnabled } from './utils/local-mode.js'
+
+let app
+let root
+let styleTag
+let bridge
+let stopFrameListener
+let disposed = false
 
 // 暴露跨域请求接口供网页使用
-if (typeof unsafeWindow !== 'undefined') {
+if (!localBankEnabled && typeof unsafeWindow !== 'undefined') {
   const extractContentType = (headers) => {
     if (!headers) return ''
     const match = /content-type:\s*([^\r\n]+)/i.exec(headers)
@@ -19,7 +27,7 @@ if (typeof unsafeWindow !== 'undefined') {
     return btoa(binary)
   }
 
-  unsafeWindow.ZErrorScript = {
+  bridge = {
     request: (options) => {
       return new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
@@ -58,10 +66,11 @@ if (typeof unsafeWindow !== 'undefined') {
       })
     }
   }
+  unsafeWindow.ZErrorScript = bridge
 }
 
 // 跨帧通信：Iframe 检测到 activeId 后通知 Top Frame
-if (window.top !== window.self) {
+if (!localBankEnabled && window.top !== window.self) {
   const checkActiveId = () => {
     try {
       const match = window.location.href.match(/[?&]activeId=(\d+)/i);
@@ -81,35 +90,61 @@ if (window.top !== window.self) {
   window.addEventListener('popstate', checkActiveId);
   window.addEventListener('hashchange', checkActiveId);
   // 也可以简单轮询
-  setInterval(checkActiveId, 2000);
+  const timer = setInterval(checkActiveId, 2000)
+  stopFrameListener = () => {
+    clearInterval(timer)
+    window.removeEventListener('popstate', checkActiveId)
+    window.removeEventListener('hashchange', checkActiveId)
+  }
 }
 
-const styleTag = document.createElement('style')
-styleTag.textContent = css
-document.head.appendChild(styleTag)
-
 const mountApp = () => {
-  // zerror.cc 页面只提供接口，不渲染窗口
+  // zerror.cc 页面只提供接口，不渲染侧边栏
   if (window.location.hostname.includes('zerror.cc')) {
     return
   }
 
-  if (window.top !== window.self) {
+  if (disposed || window.top !== window.self || document.getElementById('zerror-window-root')) {
     return
   }
-  const existing = document.getElementById('zerror-window-root')
-  if (!existing) {
-    const root = document.createElement('div')
-    root.id = 'zerror-window-root'
-    document.body.appendChild(root)
-  }
 
-  const app = createApp(App)
-  app.mount('#zerror-window-root')
+  // document-start 注入时 head 可能还不存在，和侧边栏一起挂载。
+  styleTag = document.createElement('style')
+  styleTag.textContent = css
+  document.head.appendChild(styleTag)
+
+  root = document.createElement('div')
+  root.id = 'zerror-window-root'
+  document.body.appendChild(root)
+  app = createApp(App)
+  app.mount(root)
+}
+
+const dispose = () => {
+  if (disposed) return
+  disposed = true
+  document.removeEventListener('DOMContentLoaded', mountApp)
+  stopFrameListener?.()
+  app?.unmount()
+  root?.remove()
+  styleTag?.remove()
+  if (bridge && unsafeWindow.ZErrorScript === bridge) {
+    delete unsafeWindow.ZErrorScript
+  }
+}
+
+if (import.meta.env.MODE === 'loader') {
+  __zerrorOnDispose(dispose)
+}
+if (import.meta.hot) {
+  import.meta.hot.dispose(dispose)
+  import.meta.hot.accept('./style.css?inline', updated => {
+    if (styleTag && updated) styleTag.textContent = updated.default
+  })
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', mountApp)
+  document.addEventListener('DOMContentLoaded', mountApp, { once: true })
 } else {
   mountApp()
 }

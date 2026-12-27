@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'" />
+    <title>随堂练习 · ZError 本地预览</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #f5f7fa; color: #17273b; font: 16px/1.6 system-ui, sans-serif }
+      main { max-width: 740px; margin: 5vh auto 6vh; padding-inline: 24px }
+      main small { font-weight: 600; color: #236552 }
+      main h1 { margin: 6px 0; font-size: 26px }
+      main p { margin: 0 0 24px; color: #475569 }
+      .question-item { margin: 12px 0; padding: 16px 20px; background: white; border: 1px solid #e2e8f0; border-radius: 12px }
+      .grey-text { color: #52667d; font-size: 14px }
+      .question-option { display: flex; gap: 24px; margin: 4px 0; padding: 0; list-style: none }
+      .answer { margin-top: 6px; color: #176850; font-size: 14px }
+      #switch-sample { padding: 7px 14px; border: 1px solid #b8c9da; border-radius: 8px; background: white; color: #255481; font: inherit; cursor: pointer }
+      @media (max-width: 860px) {
+        main { margin-block: 24px; padding-inline: 16px }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>本地预览 · 上传仅模拟，刷新后重置</small>
+      <h1>基础数学 · 随堂练习</h1>
+      <p>在侧栏点「加入 4 题」，再点「上传题目」，选择「基础数学」和「随堂练习」后即可查看哪些题目需要导入。</p>
+      <button type="button" hidden id="switch-sample">换到第二组题</button>
+      <div id="sample-questions">
+      <section class="question-item">
+        <div class="question-name">1. <span class="grey-text">单选题</span> 正方形有几条边？</div>
+        <ul class="question-option"><li>A. 三条</li><li>B. 四条</li></ul>
+        <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">四条</span></div>
+      </section>
+      <section class="question-item">
+        <div class="question-name">2. <span class="grey-text">填空题</span> 一小时有多少分钟？</div>
+        <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">60</span></div>
+      </section>
+      <section class="question-item">
+        <div class="question-name">3. <span class="grey-text">填空题</span> 最小的两个正整数依次是？</div>
+        <div class="answer">
+          <span class="pn-label">正确答案：</span>
+          <span class="pn-val-item"><span>(1)</span> 1</span>
+          <span class="pn-val-item"><span>(2)</span> 2</span>
+        </div>
+      </section>
+      <section class="question-item">
+        <div class="question-name">4. <span class="grey-text">简答题</span> 请举例说明加法交换律。</div>
+      </section>
+      </div>
+      <template id="more-questions">
+        <section class="question-item">
+          <div class="question-name">1. <span class="grey-text">填空题</span> 一小时有多少分钟？</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">60</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">2. <span class="grey-text">单选题</span> 哪个数是偶数？</div>
+          <ul class="question-option"><li>A. 5</li><li>B. 8</li><li>C. 11</li></ul>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">B</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">3. <span class="grey-text">判断题</span> 所有正方形都是长方形。</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">对</span></div>
+        </section>
+      </template>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

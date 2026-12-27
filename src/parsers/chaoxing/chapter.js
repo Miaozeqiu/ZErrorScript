@@ -5,47 +5,10 @@
  */
 
 import { mappingRecognize } from '../../utils/cx-decrypt.js';
-import { extractContentWithImages, normalizeFillBlankAnswer, injectStyles, addQuestionToExam } from './common.js';
-
-const injectStylesLocal = (doc) => injectStyles('xxt-chapter-parser-styles', doc);
-
-// 创建展示面板
-const createInfoPanel = (data, context, doc) => {
-  const panel = doc.createElement('div');
-  panel.className = 'zerror-xxt-parser-panel';
-
-  let optionsHtml = '';
-  if (data.options && data.options.length > 0) {
-    optionsHtml = `
-      <div class="zerror-xxt-parser-item">
-        <div class="zerror-xxt-parser-label">选项:</div>
-        <ul class="zerror-xxt-parser-options" style="list-style: none; padding: 0;">
-          ${data.options.map(opt => `<li>${opt}</li>`).join('')}
-        </ul>
-      </div>
-    `;
-  }
-
-  panel.innerHTML = `
-    <h4>题目解析结果</h4>
-    <div class="zerror-xxt-parser-item">
-      <span class="zerror-xxt-parser-label">题干:</span>
-      <span>${data.title}</span>
-    </div>
-    ${optionsHtml}
-    <div class="zerror-xxt-parser-item">
-      <span class="zerror-xxt-parser-label">正确答案:</span>
-      <span class="zerror-xxt-parser-answer">${data.answer}</span>
-    </div>
-  `;
-  
-  if (context && context.token && context.courseId && context.folderId) {
-    // 按钮已移至外层，这里不再添加
-  }
-
-  return panel;
-};
-
+import {
+  extractContentWithImages, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
+} from './common.js';
+import { clearQuestionUI, renderQuestion } from '../ui.js';
 
 // 解析子题目（小题）
 // 兼容三种结构：
@@ -65,14 +28,7 @@ const parseSubQuestion = (subEl) => {
     if (indexEl) {
       // ── A. 章节页结构 ──────────────────────────────────────
       const indexText = indexEl.innerText || indexEl.textContent || '';
-      if (indexText.includes('单选')) type = 'single_choice';
-      else if (indexText.includes('多选')) type = 'multiple_choice';
-      else if (indexText.includes('判断')) type = 'true_false';
-      else if (indexText.includes('填空')) type = 'fill_blank';
-      else if (indexText.includes('简答')) type = 'short_answer';
-      else if (indexText.includes('论述')) type = 'essay';
-      else if (indexText.includes('计算')) type = 'calculation';
-      else if (indexText.includes('名词解释')) type = 'definition';
+      type = questionType(indexText);
 
       const clearDiv = subEl.querySelector('.clear');
       if (clearDiv) {
@@ -85,7 +41,7 @@ const parseSubQuestion = (subEl) => {
         if (spans.length >= 2) {
           options.push(extractContentWithImages(spans[1]).trim());
         } else {
-          options.push(extractContentWithImages(el).replace(/^[A-Z][、\s]+/, '').trim());
+          options.push(normalizeOption(extractContentWithImages(el)));
         }
       });
 
@@ -93,18 +49,14 @@ const parseSubQuestion = (subEl) => {
       // ── B. 作业页 听力/阅读理解结构 ───────────────────────
       const readType = readerTit.querySelector('.read_type');
       const typeText = readType?.innerText || readType?.textContent || '';
-      if (typeText.includes('单选')) type = 'single_choice';
-      else if (typeText.includes('多选')) type = 'multiple_choice';
-      else if (typeText.includes('判断')) type = 'true_false';
-      else if (typeText.includes('填空')) type = 'fill_blank';
-      else if (typeText.includes('简答') || typeText.includes('名词解释')) type = 'short_answer';
+      type = questionType(typeText);
 
       const titClone = readerTit.cloneNode(true);
       titClone.querySelector('.read_type')?.remove();
-      title = extractContentWithImages(titClone).replace(/^\(\d+\)\s*/, '').trim();
+      title = extractContentWithImages(titClone).replace(/^[（(]\d+[）)]\s*/, '').trim();
 
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(extractContentWithImages(el).trim());
+        options.push(normalizeOption(extractContentWithImages(el)));
       });
 
     } else if (fillingNum) {
@@ -113,7 +65,7 @@ const parseSubQuestion = (subEl) => {
       title = (fillingNum.innerText || fillingNum.textContent || '').trim();
 
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(extractContentWithImages(el).trim());
+        options.push(normalizeOption(extractContentWithImages(el)));
       });
     }
 
@@ -210,53 +162,11 @@ const parseChapterQuestion = (questionEl) => {
         }
     }
 
-    let title = titleEl ? extractContentWithImages(titleEl) : '未知题目';
-    // 移除题号 (例如 "1. ")
-    title = title.replace(/^\d+[\.、\s]*/, '');
-    // 移除题型后缀/前缀 (支持 () 或 【】)
-    title = title.replace(/\s*[\(（【](单选题|多选题|判断题|填空题|简答题|论述题|名词解释|计算题|听力题|阅读理解|完形填空)[\)）】]\s*/g, '');
-
-    // 题型
-    let type = 'single_choice';
-    // .TiMu_ico 包含题型信息
-    const typeEl = questionEl.querySelector('.TiMu_ico');
-    if (typeEl) {
-        const typeText = typeEl.innerText;
-        if (typeText.includes('单选')) type = 'single_choice';
-        else if (typeText.includes('多选')) type = 'multiple_choice';
-        else if (typeText.includes('判断')) type = 'true_false';
-        else if (typeText.includes('完形')) type = 'cloze';
-        else if (typeText.includes('填空')) type = 'fill_blank';
-        else if (typeText.includes('简答')) type = 'short_answer';
-        else if (typeText.includes('论述')) type = 'essay';
-        else if (typeText.includes('计算')) type = 'calculation';
-        else if (typeText.includes('名词解释')) type = 'definition';
-        else if (typeText.includes('听力')) type = 'listening';
-        else if (typeText.includes('阅读')) type = 'reading';
-    } else {
-        // 尝试从 mark_name 获取
-        let typeText = questionEl.querySelector('.mark_name .colorShallow')?.innerText || '';
-        // 尝试从 titleEl 获取 (例如 【单选题】)
-        if (!typeText && titleEl) {
-             typeText = titleEl.innerText;
-        }
-        // 尝试从 .newZy_TItle 获取
-        if (!typeText) {
-             typeText = questionEl.querySelector('.newZy_TItle')?.innerText || '';
-        }
-
-        if (typeText.includes('单选')) type = 'single_choice';
-        else if (typeText.includes('多选')) type = 'multiple_choice';
-        else if (typeText.includes('判断')) type = 'true_false';
-        else if (typeText.includes('完形')) type = 'cloze';
-        else if (typeText.includes('填空')) type = 'fill_blank';
-        else if (typeText.includes('简答')) type = 'short_answer';
-        else if (typeText.includes('论述')) type = 'essay';
-        else if (typeText.includes('计算')) type = 'calculation';
-        else if (typeText.includes('名词解释')) type = 'definition';
-        else if (typeText.includes('听力')) type = 'listening';
-        else if (typeText.includes('阅读')) type = 'reading';
-    }
+    const title = titleEl ? normalizeQuestionTitle(extractContentWithImages(titleEl)) : '未知题目';
+    const typeText = questionEl.querySelector('.TiMu_ico')?.innerText
+      || questionEl.querySelector('.mark_name .colorShallow')?.innerText
+      || titleEl?.innerText || questionEl.querySelector('.newZy_TItle')?.innerText || '';
+    const type = questionType(typeText);
 
     // 检查是否有子题目（大题：听力、阅读理解、完形填空等）
     const subQuestionEls = questionEl.querySelectorAll(
@@ -278,21 +188,8 @@ const parseChapterQuestion = (questionEl) => {
     if (optionEls.length === 0) optionEls = questionEl.querySelectorAll('.mark_letter li');
     
     optionEls.forEach(el => {
-      let optText = '';
-      // 优先查找 a 标签中的文本
-      const aTag = el.querySelector('a');
-      if (aTag) {
-          optText = extractContentWithImages(aTag);
-      } else {
-          optText = extractContentWithImages(el);
-      }
-      
-      // 移除选项前缀 A. B. 等 (如果是从 li 直接获取的文本，可能包含前缀)
-      if (!aTag) {
-          optText = optText.replace(/^[A-Z][\.\、\s]+/, '');
-      }
-      
-      options.push(optText);
+      const content = el.querySelector('a') || el;
+      options.push(normalizeOption(extractContentWithImages(content)));
     });
 
     // 答案
@@ -302,13 +199,8 @@ const parseChapterQuestion = (questionEl) => {
     if (answerEl) {
         // 格式通常为 "正确答案： A"
         const text = extractContentWithImages(answerEl);
-        const match = text.match(/正确答案[:：]\s*([^\s]+)/);
-        if (match) {
-            answer = match[1];
-        } else {
-            // 尝试移除 "正确答案" 前缀
-            answer = text.replace(/正确答案[:：]\s*/, '');
-        }
+        const match = text.match(/正确答案[:：]\s*([\s\S]*?)(?=(?:我的答案|答案解析|解析|得分)[:：]|$)/);
+        answer = (match?.[1] ?? text).trim() || '未找到答案';
     } else {
         // 兼容作业样式
         const rightAnsEl = questionEl.querySelector('.mark_answer .rightAnswerContent');
@@ -433,7 +325,7 @@ const parseChapterQuestion = (questionEl) => {
 export const initXXTChapterParser = async (context = {}) => {
   console.log('正在初始化学习通章节解析器...');
   
-  let doc = document;
+  let doc = context.doc || document;
   let isIframeMode = false;
 
   // 1. 优先检查当前文档是否直接包含题目
@@ -525,23 +417,8 @@ export const initXXTChapterParser = async (context = {}) => {
     }
   }
 
-  // 在目标文档中注入样式
-  injectStylesLocal(doc);
-
-  // 预先获取试卷题目进行缓存
-  if (context.token && context.folderId && !context.existingQuestions) {
-    try {
-      const existingRes = await fetch(`https://campuses.zerror.cc/folders/${context.folderId}/questions`, {
-        headers: { Authorization: context.token }
-      });
-      if (existingRes.ok) {
-        context.existingQuestions = await existingRes.json();
-      }
-    } catch (e) {
-      console.error('加载现有题目失败:', e);
-      context.existingQuestions = [];
-    }
-  }
+  await loadExistingQuestions(context);
+  if (context.isCurrent?.() === false) return { count: 0, questions: [] };
 
   // 递归查找含有题目的文档
   const findDocWithQuestions = (currentDoc) => {
@@ -591,7 +468,7 @@ export const initXXTChapterParser = async (context = {}) => {
   }
 
   // 在处理题目之前，先尝试解密字体
-  if (questions.length > 0) {
+  if (questions.length > 0 && !context.request && doc.querySelector('.font-cxsecret')) {
     try {
       console.log('检测到题目，尝试进行字体解密...');
       await mappingRecognize(doc);
@@ -605,103 +482,19 @@ export const initXXTChapterParser = async (context = {}) => {
     return { count: 0, questions: [], addQuestionToExam };
   }
 
-  // 确保在最终找到题目的 doc 中注入样式
-  injectStylesLocal(doc);
-
   let count = 0;
   const parsedQuestions = [];
 
   questions.forEach(questionEl => {
-    // 允许重复解析，以便刷新数据
-    // if (questionEl.querySelector('.zerror-xxt-parser-marker')) return;
-
+    clearQuestionUI(questionEl);
     const data = parseChapterQuestion(questionEl);
     if (!data) return;
 
     parsedQuestions.push(data);
     count++;
 
-    // 仅当没有标记时才添加标记按钮
-    if (questionEl.querySelector('.zerror-xxt-parser-marker')) return;
-
-    // 添加标记按钮
-    const marker = doc.createElement('span');
-    marker.className = 'zerror-xxt-parser-marker';
-    marker.textContent = '查看解析';
-    
-    // 插入位置
-    // 章节测验中，通常插入到 .Zy_TItle 内部或后面
-    let titleArea = questionEl.querySelector('.Zy_TItle');
-    if (!titleArea) titleArea = questionEl.querySelector('.mark_name');
-    
-    if (titleArea) {
-      titleArea.appendChild(marker);
-
-      // 添加操作按钮 (显示在外面)
-      if (context && context.token && context.courseId && context.folderId) {
-        // 检查题目是否已添加
-        let isAdded = false;
-        if (context.existingQuestions) {
-            isAdded = context.existingQuestions.some(q => q.Content === data.title);
-        }
-
-        const btn = doc.createElement('button');
-        btn.className = 'zerror-xxt-parser-btn';
-        
-        if (isAdded) {
-            btn.textContent = '已存在于试卷';
-            btn.style.backgroundColor = '#ea580c';
-            btn.disabled = true;
-        } else {
-            btn.textContent = '添加到当前试卷';
-            btn.onclick = async (e) => {
-                e.stopPropagation(); // 防止触发 marker 点击
-                btn.disabled = true;
-                btn.textContent = '正在处理...';
-                
-                const result = await addQuestionToExam(data, context);
-                
-                if (result === 'success') {
-                    btn.textContent = '已添加';
-                    btn.style.backgroundColor = '#16a34a';
-                    if (context.existingQuestions) {
-                        context.existingQuestions.push({ Content: data.title, Answer: data.answer, ID: 'temp' });
-                    }
-                } else if (result === 'updated') {
-                    btn.textContent = '已更新答案';
-                    btn.style.backgroundColor = '#16a34a';
-                } else if (result === 'duplicate') {
-                    btn.textContent = '已存在于试卷';
-                    btn.style.backgroundColor = '#ea580c';
-                } else {
-                    btn.textContent = '添加失败，重试';
-                    btn.disabled = false;
-                    btn.style.backgroundColor = '#dc2626';
-                }
-            };
-        }
-        titleArea.appendChild(btn);
-      }
-      
-      let panel = null;
-      marker.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (panel) {
-          panel.remove();
-          panel = null;
-          marker.textContent = '查看解析';
-        } else {
-          panel = createInfoPanel(data, context, doc);
-          // 插入到 titleArea 后面
-          if (titleArea.nextSibling) {
-              titleArea.parentNode.insertBefore(panel, titleArea.nextSibling);
-          } else {
-              titleArea.parentNode.appendChild(panel);
-          }
-          marker.textContent = '收起解析';
-        }
-      });
-    }
+    const title = questionEl.querySelector('.Zy_TItle') || questionEl.querySelector('.mark_name');
+    renderQuestion(title, data, context, addQuestionToExam);
   });
 
   console.log(`章节解析完成，共处理 ${count} 道题目`);

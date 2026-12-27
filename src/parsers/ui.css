@@ -1,0 +1,141 @@
+/* 同一份样式也用于不含侧边栏的题目 iframe。 */
+button.zerror-question-action,
+.zerror-note[data-zerror-question] {
+  --ze-ink: #70422d;
+  --ze-pencil: #7b5b42;
+  --ze-rule: #e4c890;
+  --ze-cream: #fcefcf;
+  --ze-green: #b7f05a;
+  --ze-moss: #375819;
+  box-sizing: border-box;
+  font: 500 13px/1.5 'Arial Rounded MT Bold', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  color: var(--ze-ink);
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
+  letter-spacing: normal;
+}
+
+button.zerror-question-action {
+  --ze-edge: #d9b77c;
+  --ze-hover: #fff5dc;
+  appearance: none;
+  position: relative;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  margin: 3px 0 5px 8px;
+  padding: 4px 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+  color: #425d8a;
+  background: var(--ze-cream);
+  border: 1px solid #70422d19;
+  border-radius: 9px;
+  box-shadow: inset 0 1px #fff9, 0 2px var(--ze-edge), 0 3px 4px #75451930;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 展开前后为同一控件保留空间，避免右侧操作跟着移动。 */
+button.zerror-question-action[aria-expanded] { min-width: calc(4em + 22px); }
+button.zerror-question-action[aria-expanded="true"] {
+  --ze-hover: #f6e6bc;
+  background: #f2e7c8;
+  box-shadow: inset 0 2px 3px #75451924, 0 1px #fff5d8;
+}
+button.zerror-question-action[data-state] {
+  --ze-edge: #8bb63f;
+  --ze-hover: #c3f573;
+  color: var(--ze-moss);
+  background: var(--ze-green);
+}
+button.zerror-question-action:disabled {
+  opacity: 1;
+  cursor: default;
+  background: #e4efca;
+  border-color: transparent;
+  box-shadow: none;
+}
+button.zerror-question-action[data-state="pending"] {
+  cursor: progress;
+  color: var(--ze-pencil);
+  background: #f2e7c8;
+}
+button.zerror-question-action[data-state="failed"] {
+  --ze-edge: #d99265;
+  --ze-hover: #ffe1be;
+  color: #8e361a;
+  background: #ffd3ad;
+}
+button.zerror-question-action:enabled:hover { background: var(--ze-hover); }
+button.zerror-question-action:enabled:active {
+  box-shadow: inset 0 1px 2px #75451920, 0 1px var(--ze-edge);
+}
+button.zerror-question-action:focus { outline: none; }
+button.zerror-question-action:enabled:focus-visible { background: var(--ze-hover); filter: saturate(1.6); }
+@media (prefers-reduced-motion: no-preference) {
+  button.zerror-question-action {
+    transition: background-color 100ms ease-out, transform 90ms ease-out, box-shadow 90ms ease-out;
+  }
+  button.zerror-question-action:enabled:active { transform: translateY(1px); }
+}
+
+.zerror-note[data-zerror-question] {
+  clear: both;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  background: #fff5db;
+  border: 1px solid var(--ze-rule);
+  border-radius: 12px;
+  box-shadow: inset 0 1px #fffc, 0 2px 4px #75451917;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.zerror-note .zerror-note__question + .zerror-note__question { margin-top: 12px; }
+.zerror-note .zerror-note__heading {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--ze-rule);
+  font-weight: 700;
+}
+.zerror-note .zerror-note__label,
+.zerror-note .zerror-note__empty {
+  color: var(--ze-pencil);
+  font-size: 12px;
+  font-weight: 500;
+}
+.zerror-note .zerror-note__heading .zerror-note__label { margin-right: 8px; }
+.zerror-note .zerror-note__options { margin: 6px 0 0; padding: 0 0 0 24px; }
+.zerror-note .zerror-note__option {
+  display: list-item;
+  list-style: upper-alpha outside;
+  margin: 0;
+  padding: 2px 0;
+  line-height: inherit;
+}
+.zerror-note .zerror-note__option::marker { color: var(--ze-pencil); }
+.zerror-note .zerror-note__answers {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 7px;
+}
+.zerror-note .zerror-note__chip {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 8px;
+  color: var(--ze-moss);
+  font-weight: 700;
+  background: #e4efca;
+  border-radius: 7px;
+}

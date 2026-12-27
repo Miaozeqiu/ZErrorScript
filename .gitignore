@@ -39,3 +39,4 @@ __pycache__/
 
 # HTML files
 *.html
+!/preview/index.html

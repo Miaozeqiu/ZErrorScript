@@ -1,27 +1,30 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import { version } from './package.json'
 
-export default defineConfig({
-  plugins: [vue()],
-  build: {
-    minify: false, // 禁用压缩以增加代码可读性
-    lib: {
-      entry: resolve(__dirname, 'src/main.js'),
-      name: 'BilibiliTampermonkey',
-      fileName: 'bilibili-window',
-      formats: ['iife']
-    },
-    rollupOptions: {
-      external: [],
-      output: {
-        globals: {},
-        format: 'iife',
-        entryFileNames: 'bilibili-window.user.js',
-        banner: `// ==UserScript==
+// 在转译完成后写入脚本头，避免 esbuild 删除 @match、@grant 等注释。
+function userscript({ banner }) {
+  return {
+    name: 'userscript-header',
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === 'chunk' && chunk.isEntry) {
+          chunk.code = banner + '\n' + chunk.code
+        }
+      }
+    }
+  }
+}
+
+export default defineConfig(({ command }) => ({
+  plugins: [
+    vue(),
+    userscript({
+      banner: `// ==UserScript==
 // @name         ZError题库上传脚本
 // @namespace    http://tampermonkey.net/
-// @version      1.0.7
+// @version      ${version}
 // @description  ZError题库上传脚本，支持学习通，智慧职教，mooc等平台题目解析与上传
 // @author       ZError
 // @match        *://*.chaoxing.com/*
@@ -45,17 +48,27 @@ export default defineConfig({
 // @run-at       document-start
 // @license      MIT
 // @icon         https://cdn.zerror.cc/images/ZError_32x32.ico
-// ==/UserScript==
-
-(function() {
-'use strict';`,
-        footer: '})();'
+// ==/UserScript==`
+    })
+  ],
+  build: {
+    minify: false, // 禁用压缩以增加代码可读性
+    lib: {
+      entry: resolve(__dirname, 'src/main.js'),
+      name: 'BilibiliTampermonkey',
+      fileName: 'bilibili-window',
+      formats: ['iife']
+    },
+    rollupOptions: {
+      output: {
+        entryFileNames: 'bilibili-window.user.js'
       }
     },
     outDir: 'dist',
     emptyOutDir: true
   },
-  define: {
+  server: { cors: false },
+  define: command === 'build' ? {
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production')
-  }
-})
+  } : {}
+}))

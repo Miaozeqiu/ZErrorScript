@@ -1,24 +1,28 @@
 {
   "name": "bilibili-tampermonkey-vue",
-  "version": "1.0.0",
-  "description": "基于Vue的Bilibili油猴脚本开发环境",
+  "version": "1.0.8",
+  "description": "ZError 题库上传脚本与本地开发环境",
   "type": "module",
   "scripts": {
     "dev": "node dev-server.js",
+    "dev:local": "node dev-server.js --local-bank",
+    "test": "node --test dev/*.test.js",
     "build": "vite build",
     "build:watch": "vite build --watch",
-    "preview": "vite preview",
+    "preview": "vite --host 127.0.0.1 --port 5198 --strictPort",
     "install-deps": "npm install",
-    "repack": "python repack.py",
-    "build:pack": "npm run build && python repack.py"
+    "repack": "python3 repack.py",
+    "build:pack": "npm run build && npm run repack"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "md5": "^2.3.0",
     "typr.js": "^1.0.0",
     "vue": "^3.3.8"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^4.5.0",
+    "jsdom": "^26.1.0",
     "rollup-plugin-userscript-metablock": "^0.3.3",
     "vite": "^5.0.0"
   }

@@ -1,0 +1,155 @@
+/* 遮罩只在侧栏内，课程页的原始布局和滚动不受影响。 */
+#zerror-window-root .ze-upload-layer {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  padding: 10px;
+  background: #49280759;
+  backdrop-filter: blur(2px);
+  overscroll-behavior: contain;
+}
+#zerror-window-root .ze-upload-dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  color: var(--ze-ink);
+  outline: none;
+  background: var(--ze-panel);
+  box-shadow: 0 3px 1px #94501285, 0 10px 24px #4d250756;
+}
+#zerror-window-root .ze-upload-header {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 12px 10px 16px;
+  background: var(--ze-header);
+  box-shadow: inset 0 1px 1px #fff4c1, 0 1px #fff0b3;
+  text-shadow: var(--ze-relief);
+}
+#zerror-window-root .ze-upload-header h2 {
+  color: #8d4117;
+  font: 900 18px/1.25 var(--ze-font);
+}
+#zerror-window-root .ze-upload-header span { font-size: 13px; }
+#zerror-window-root .ze-upload-close {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--ze-paper);
+  color: var(--ze-ink);
+  box-shadow: var(--ze-raised);
+}
+#zerror-window-root .ze-upload-close:enabled:active { box-shadow: var(--ze-sunken); }
+#zerror-window-root .ze-upload-close:disabled { opacity: .55; }
+#zerror-window-root .ze-upload-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d9a23c transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 12px;
+}
+#zerror-window-root .ze-upload-summary {
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#zerror-window-root .ze-create-row,
+#zerror-window-root .ze-paper-course {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 4px;
+  font-size: 13px;
+  color: var(--ze-pencil);
+  overflow-wrap: anywhere;
+}
+#zerror-window-root .ze-create-paper {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 12px;
+  color: var(--ze-blue);
+  background: var(--ze-paper);
+  box-shadow: var(--ze-raised);
+  font: 900 14px/1.4 var(--ze-font);
+}
+#zerror-window-root .ze-create-paper:disabled { box-shadow: none; opacity: .6; }
+#zerror-window-root .ze-create-paper:enabled:active { box-shadow: var(--ze-sunken); }
+#zerror-window-root .ze-paper-course strong { font-size: 16px; color: var(--ze-ink); }
+#zerror-window-root .ze-paper-course span { flex: none; }
+#zerror-window-root .ze-paper-label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  padding-inline: 4px;
+}
+#zerror-window-root .ze-paper-name {
+  padding: 11px 13px;
+  width: 100%;
+  color: var(--ze-blue);
+  background: var(--ze-paper);
+  box-shadow: var(--ze-sunken);
+  font-size: 16px;
+  border-radius: 14px;
+}
+#zerror-window-root .ze-paper-name::placeholder { color: #886343; }
+#zerror-window-root .ze-paper-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+}
+#zerror-window-root .ze-upload-actions {
+  display: grid;
+  flex: none;
+  padding: 10px 12px 13px;
+  background: var(--ze-footer);
+  box-shadow: inset 0 1px #fff1b687;
+}
+#zerror-window-root .ze-upload-actions .ze-action {
+  min-height: 44px;
+  font-size: 16px;
+}
+#zerror-window-root .ze-upload-actions .ze-action:disabled {
+  --ze-tint: var(--ze-row);
+  --ze-cap: url('../assets/panel/cream.png');
+  color: var(--ze-pencil);
+  box-shadow: none;
+}
+#zerror-window-root .ze-upload-open small {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 12px/1.4 var(--ze-font);
+  letter-spacing: normal;
+  -webkit-text-stroke: 0;
+}
+#zerror-window-root .ze-sidebar-actions .ze-upload-open {
+  min-height: 44px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #zerror-window-root .ze-upload-layer { animation: ze-upload-show 140ms ease-out; }
+  @keyframes ze-upload-show { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (max-height: 390px) {
+  #zerror-window-root .ze-upload-header { padding-block: 5px; }
+  #zerror-window-root .ze-upload-body { gap: 8px; padding-block: 9px; }
+  #zerror-window-root .ze-upload-actions { padding-block: 7px 9px; }
+}

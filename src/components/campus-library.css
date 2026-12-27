@@ -1,0 +1,101 @@
+#zerror-window-root .ze-library {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  padding-bottom: 5px;
+}
+#zerror-window-root .ze-library-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 3px 2px 1px;
+}
+#zerror-window-root .ze-library-heading { min-width: 0; }
+#zerror-window-root .ze-library-heading h2 { font: 900 18px/1.35 var(--ze-font); color: #703919; }
+#zerror-window-root :is(.ze-library-heading, .ze-library-row) small {
+  display: block;
+  font-size: 12px;
+  color: var(--ze-pencil);
+  margin-top: 3px;
+}
+#zerror-window-root .ze-library-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ze-ink);
+  padding-inline: 2px;
+  flex-wrap: wrap;
+}
+#zerror-window-root .ze-library-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 6px;
+  margin-block: -6px;
+  background: var(--ze-panel);
+  /* 吸顶时遮住卡片伸进两侧留白的投影，保持输入框和列表同宽。 */
+  box-shadow: calc(-1 * var(--ze-gutter)) 0 0 var(--ze-panel),
+    var(--ze-gutter) 0 0 var(--ze-panel);
+  color: var(--ze-blue);
+  font-size: 13px;
+}
+#zerror-window-root .ze-library-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 32px 9px 13px;
+  font-size: 14px;
+  border-radius: 14px;
+  box-shadow: var(--ze-sunken);
+  background: var(--ze-paper);
+}
+#zerror-window-root .ze-library-clear {
+  margin-left: -44px;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+#zerror-window-root .ze-library-search input::placeholder { color: #906237; opacity: 1; }
+#zerror-window-root .ze-library-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 8px 10px;
+  gap: 4px;
+  border-radius: 12px;
+  box-shadow: var(--ze-raised);
+  color: var(--ze-blue);
+  background: var(--ze-paper);
+}
+#zerror-window-root .ze-library-back svg { transform: rotate(90deg); }
+#zerror-window-root .ze-library-row {
+  --ze-cap: url('../assets/panel/ivory.png');
+  --ze-tint: var(--ze-paper);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  text-align: left;
+}
+#zerror-window-root .ze-library-course:has(.ze-course-cover) {
+  padding: 9px 12px 9px 9px;
+  gap: 10px;
+}
+#zerror-window-root .ze-course-cover {
+  flex: none;
+  width: min(32%, 94px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 9px;
+  box-shadow: 0 1px 2px #77491736;
+}
+#zerror-window-root .ze-library-row-text { flex: 1; min-width: 0; }
+#zerror-window-root .ze-library-row strong { font: 800 15px/1.4 var(--ze-font); color: #59311a; }
+#zerror-window-root .ze-library-row svg { flex: none; color: var(--ze-blue); transform: rotate(-90deg); }
