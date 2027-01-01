@@ -168,12 +168,14 @@
   filter: drop-shadow(0 2px 1px #ae591e66);
 }
 #zerror-window-root .ze-title {
-  font: 900 19px/1.25 var(--ze-font);
-  letter-spacing: .025em;
+  font: 900 21px/1.2 'Arial Rounded MT Bold', ui-rounded, 'Arial Black', system-ui, sans-serif;
+  font-size: clamp(17px, 7.55cqi, 23px);
+  letter-spacing: -.015em;
   -webkit-text-stroke: .25px;
 }
 #zerror-window-root .ze-header small { font: 800 11px/1 var(--ze-font); color: #82491d; margin-top: 6px; }
 #zerror-window-root .ze-collapse {
+  flex: none;
   margin-left: auto;
   width: 34px;
   height: 34px;
@@ -193,6 +195,7 @@
   right: 0;
   display: flex;
   align-items: center;
+  gap: 2px;
   height: 46px;
   padding: 0 6px 0 3px;
   color: #a35319;
@@ -203,6 +206,8 @@
 #zerror-window-root .ze-launcher img { width: 31px; height: 31px; border-radius: 9px; }
 
 #zerror-window-root .ze-nav {
+  /* 分隔线的高光始终在清单的吸顶栏上方。 */
+  z-index: 1;
   flex: none;
   padding: 0 var(--ze-gutter) 12px;
   background: var(--ze-header);
@@ -249,15 +254,17 @@
 #zerror-window-root .ze-rail button[aria-current] { color: #944318; font-weight: 900; }
 #zerror-window-root .ze-view {
   --ze-view-padding: 12px;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   min-width: 0;
   padding-bottom: var(--ze-view-padding);
   overflow-x: hidden;
   overflow-y: auto;
+  scroll-behavior: auto;
   scrollbar-width: thin;
   scrollbar-color: #d9a23c transparent;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 #zerror-window-root .ze-sidebar-actions {
   position: relative;
@@ -272,7 +279,6 @@
   box-shadow: inset 0 1px #fff0aa80, 0 -7px 12px #f2d994bb;
 }
 #zerror-window-root .ze-page {
-  /* 顶部留白随内容滚走，预览标题吸顶时紧贴导航。 */
   padding-top: var(--ze-view-padding);
   margin-inline: var(--ze-gutter);
   display: grid;
@@ -650,7 +656,6 @@
   }
   #zerror-window-root :is(.ze-page, .ze-destination) { gap: 8px; }
   #zerror-window-root :is(.ze-field, .ze-option-row) { padding-block: 4px; }
-  #zerror-window-root .ze-preview-bar { padding-block: 5px; margin-block: -4px; }
   #zerror-window-root .ze-metrics { margin-top: 6px; }
   #zerror-window-root .ze-sidebar-actions :is(.ze-upload-open, .ze-export) { min-height: 38px; padding-block: 6px; }
 }

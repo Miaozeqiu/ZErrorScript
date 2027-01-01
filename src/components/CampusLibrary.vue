@@ -66,11 +66,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import PanelIcon from './PanelIcon.js'
 import CourseCover from './CourseCover.vue'
 import QuestionContent from './QuestionContent.vue'
 import { exportQuestion } from '../utils/question-format.js'
+import { recordImages } from '../utils/question-images.js'
 
 const props = defineProps({
   platform: Object,
@@ -78,6 +79,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['retry'])
 const panel = ref(null)
+const { inList } = inject('questionImages')
 const source = shallowRef(null)
 const catalog = shallowRef([])
 const course = shallowRef(null)
@@ -144,9 +146,11 @@ function fromRecord(record) {
   if (typeof options === 'string') {
     try { options = JSON.parse(options) } catch { options = [] }
   }
+  const choices = Array.isArray(options) ? options : []
   return {
     title: record.Content, type: record.Type, answer: record.Answer,
-    options: Array.isArray(options) ? options : [],
+    options: choices,
+    imageUrls: recordImages([record.Content, ...choices, ...String(record.Answer || '').split('###')], inList),
     children: (record.children || []).map(fromRecord),
   }
 }

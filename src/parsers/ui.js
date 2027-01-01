@@ -1,5 +1,6 @@
 import css from './ui.css?inline'
-import { needsUpload } from './chaoxing/import.js'
+import { canRestoreOptionImages, needsUpload } from './chaoxing/import.js'
+import { hasLocalImage, imageParts } from '../utils/question-images.js'
 
 const styleId = 'zerror-question-parser-styles'
 
@@ -28,16 +29,35 @@ function createPanel(doc, data, prefix, personal) {
   const panel = element(doc, 'div', `${prefix}-panel zerror-note`)
   panel.dataset.zerrorQuestion = 'panel'
 
-  // 站点题干、选项和答案只作为文本显示，保留多空答案的顺序。
+  // 仅创建图片和文本节点，不插入站点 HTML。
   function appendQuestion(question, index) {
+    function appendContent(container, value) {
+      for (const part of imageParts(value, question.imageUrls, question.imageSizes)) {
+        if (!part.src) container.append(part.text)
+        else {
+          const image = element(doc, 'img', 'zerror-note__image')
+          image.alt = '题目图片'
+          if (part.size?.height) image.style.maxHeight = part.size.height + 'px'
+          if (part.size?.width) image.style.maxWidth = 'min(100%, ' + part.size.width + 'px)'
+          image.referrerPolicy = 'no-referrer'
+          image.src = part.src
+          container.append(image)
+        }
+      }
+    }
     const section = element(doc, 'div', 'zerror-note__question')
     const heading = element(doc, 'div', 'zerror-note__heading')
     const label = index == null ? '题干' : `第 ${index + 1} 小题`
-    heading.append(element(doc, 'span', 'zerror-note__label', label), question.title)
+    heading.append(element(doc, 'span', 'zerror-note__label', label))
+    appendContent(heading, question.title)
     section.append(heading)
     if (question.options?.length) {
       const list = element(doc, 'ol', `${prefix}-options zerror-note__options`)
-      question.options.forEach(text => list.append(element(doc, 'li', 'zerror-note__option', text)))
+      question.options.forEach(text => {
+        const item = element(doc, 'li', 'zerror-note__option')
+        appendContent(item, text)
+        list.append(item)
+      })
       section.append(list)
     }
     panel.append(section)
@@ -51,7 +71,9 @@ function createPanel(doc, data, prefix, personal) {
       row.append(element(doc, 'span', 'zerror-note__empty', personal ? '未作答' : '暂无答案'))
     } else {
       String(question.answer).split('###').forEach(text => {
-        row.append(element(doc, 'span', `${prefix}-answer zerror-note__chip`, text))
+        const chip = element(doc, 'span', `${prefix}-answer zerror-note__chip`)
+        appendContent(chip, text)
+        row.append(chip)
       })
     }
     section.append(row)
@@ -76,6 +98,7 @@ const labels = {
   success: '已添加',
   updated: '已更新',
   duplicate: '已在试卷中',
+  local: '仅本地导出',
   failed: '添加失败，重试',
 }
 
@@ -116,13 +139,13 @@ export function renderQuestion(title, data, context, addQuestionToExam, {
   button.setAttribute('aria-live', 'polite')
   function setState(state) {
     button.dataset.state = state
-    button.textContent = labels[state]
+    button.textContent = state === 'update' && canRestoreOptionImages(data, previous) ? '更新题目' : labels[state]
     button.disabled = !['ready', 'update', 'failed'].includes(state)
   }
   actions.set(data, setState)
   const findExisting = question => context.existingQuestions?.find(item => item.Content === question.title)
   const previous = findExisting(data)
-  setState(!previous ? 'ready' : needsUpload(data, previous, true) ? 'update' : 'duplicate')
+  setState(hasLocalImage(data) ? 'local' : !previous ? 'ready' : needsUpload(data, previous, true) ? 'update' : 'duplicate')
   // 点到按钮可能同时让课程搜索失焦。一次按压只能取消搜索，不能顺带写入原试卷。
   let blockedPress = false
   button.addEventListener('pointerdown', () => { blockedPress = context.busy?.() })

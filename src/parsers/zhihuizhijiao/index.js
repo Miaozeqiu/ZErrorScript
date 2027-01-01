@@ -4,18 +4,14 @@
  * 用于解析题目内容、选项和答案
  */
 
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 import { loadExistingQuestions, addQuestionToExam } from '../chaoxing/import.js';
-
-// 提取文本内容
-const extractContent = (element) => {
-  if (!element) return '';
-  return element.innerText.trim();
-};
 
 // 解析单个题目
 const parseQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     const id = questionEl.id;
     if (!id) return null;
 
@@ -23,7 +19,7 @@ const parseQuestion = (questionEl) => {
     const titleEl = questionEl.querySelector('.seeTitle');
     if (!titleEl) return null;
 
-    let fullTitle = extractContent(titleEl);
+    let fullTitle = read(titleEl);
     
     // 提取题型
     let type = 'single_choice';
@@ -43,7 +39,7 @@ const parseQuestion = (questionEl) => {
     const qlEditor = titleEl.querySelector('.ql-editor');
     let title = '';
     if (qlEditor) {
-      title = extractContent(qlEditor);
+      title = read(qlEditor);
     } else {
       title = fullTitle.replace(/^\s*\d+[\.、]\s*【.*?】\s*[（\(]\d+分[）\)]\s*/, '').trim();
     }
@@ -55,7 +51,7 @@ const parseQuestion = (questionEl) => {
     optionEls.forEach(el => {
       const labelEl = el.querySelector('.el-radio__label, .el-checkbox__label');
       if (labelEl) {
-        let optText = extractContent(labelEl);
+        let optText = read(labelEl);
         // 去除 "A. " 前缀
         optText = optText.replace(/^[A-Z]\.\s*/, '');
         options.push(optText);
@@ -68,7 +64,7 @@ const parseQuestion = (questionEl) => {
     // 优先尝试从 .answerDet .answer 获取显式答案
     const answerDetEl = questionEl.querySelector('.answerDet .answer');
     if (answerDetEl) {
-        const answerText = extractContent(answerDetEl); // 如 " B "
+        const answerText = read(answerDetEl); // 如 " B "
         const cleanAnswer = answerText.trim();
         
         // 如果答案是字母（A, B, C...），则转换为对应的选项内容
@@ -102,7 +98,7 @@ const parseQuestion = (questionEl) => {
         // <div class="titleBox"> ... <div><span class="el-tag ...">10</span> 分 </div> </div>
         const scoreTag = questionEl.querySelector('.titleBox .el-tag');
         if (scoreTag) {
-          userScore = parseInt(extractContent(scoreTag), 10);
+          userScore = parseInt(read(scoreTag), 10);
         }
 
         // 如果用户得分等于满分，则用户选择的选项就是正确答案
@@ -116,7 +112,7 @@ const parseQuestion = (questionEl) => {
             if (labelParent) {
                 const labelEl = labelParent.querySelector('.el-radio__label, .el-checkbox__label');
                 if (labelEl) {
-                    let optText = extractContent(labelEl);
+                    let optText = read(labelEl);
                     optText = optText.replace(/^[A-Z]\.\s*/, '');
                     myAnswers.push(optText);
                 }
@@ -134,13 +130,7 @@ const parseQuestion = (questionEl) => {
         }
     }
 
-    return {
-      id,
-      title,
-      type,
-      options,
-      answer
-    };
+    return finish({ id, title, type, options, answer });
 
   } catch (error) {
     console.error('解析题目失败:', error);

@@ -15,10 +15,18 @@
       .question-item { margin: 12px 0; padding: 16px 20px; background: white; border: 1px solid #e2e8f0; border-radius: 12px }
       .grey-text { color: #52667d; font-size: 14px }
       .question-option { display: flex; gap: 24px; margin: 4px 0; padding: 0; list-style: none }
+      .question-item img { vertical-align: middle; max-width: 100% }
+      .question-item .plot { margin-top: 8px }
+      .sample-picture { vertical-align: middle; padding: 0; max-width: 100%; font: inherit; background: none; border: 0; cursor: zoom-in }
+      .sample-picture img { display: block }
       .answer { margin-top: 6px; color: #176850; font-size: 14px }
       #switch-sample { padding: 7px 14px; border: 1px solid #b8c9da; border-radius: 8px; background: white; color: #255481; font: inherit; cursor: pointer }
       @media (max-width: 860px) {
         main { margin-block: 24px; padding-inline: 16px }
+      }
+      /* 本地图片样题与侧栏并排展示，收起侧栏时保持题图位置不变。 */
+      @media (min-width: 761px) {
+        main:has(#sample-questions img) { margin-right: max(clamp(288px, 23vw, 344px), 50% - 394px) }
       }
     </style>
   </head>
@@ -50,6 +58,47 @@
         <div class="question-name">4. <span class="grey-text">简答题</span> 请举例说明加法交换律。</div>
       </section>
       </div>
+      <template id="formula-questions">
+        <section class="question-item">
+          <div class="question-name">1. <span class="grey-text">计算题</span> 若<img src="./figures/sum.svg" width="70" alt="x + y = 5">且<img src="./figures/difference.svg" style="height:1.375em" alt="x − y = 1">，求 x。</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">3</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">2. <span class="grey-text">计算题</span> 已知<img src="./figures/formula.svg" height="24" alt="a² + b² = c²">，若 a = 3，b = 4，且 c &gt; 0，求 c。</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">5</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">3. <span class="grey-text">计算题</span> 当 x = 3 时，分式<img src="./figures/fraction.svg" height="36" alt="(x² + 1)/(x − 1)">的值是多少？</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">5</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">4. <span class="grey-text">简答题</span> 写出图中 A、B、P 三点的坐标。<br><img class="plot" src="./figures/parabola.svg" alt="抛物线与横轴交于 A、B，顶点为 P"></div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">A(−3, 0)，B(5, 0)，P(1, −4)</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">5. <span class="grey-text">计算题</span> 计算 2<sup>3</sup> + 3<sup>2</sup> 的值。</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">17</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">6. <span class="grey-text">填空题</span> 一个水分子 H<sub>2</sub>O 中有几个氢原子？</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">2</span></div>
+        </section>
+      </template>
+      <template id="image-questions">
+        <section class="question-item">
+          <div class="question-name">1. <span class="grey-text">填空题</span> 如图，斜边 AC 的长度是 ____ cm。<br><img src="./figures/triangle.svg" alt="直角三角形"></div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">5</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">2. <span class="grey-text">单选题</span> 哪张图中深色部分占四分之一？</div>
+          <ul class="question-option"><li>A. <img src="./figures/half.svg" alt="图 A"></li><li>B. <img src="./figures/quarter.svg" alt="图 B"></li></ul>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val">B</span></div>
+        </section>
+        <section class="question-item">
+          <div class="question-name">3. <span class="grey-text">简答题</span> 直角三角形两直角边为 a、b，斜边为 c。请写出勾股定理。</div>
+          <div class="answer"><span class="pn-label">正确答案：</span><span class="pn-val"><img src="./figures/formula.svg" height="24" alt="勾股定理"></span></div>
+        </section>
+      </template>
       <template id="more-questions">
         <section class="question-item">
           <div class="question-name">1. <span class="grey-text">填空题</span> 一小时有多少分钟？</div>
@@ -67,5 +116,6 @@
       </template>
     </main>
     <script type="module" src="./main.js"></script>
+    <script type="module" src="./pictures.js"></script>
   </body>
 </html>

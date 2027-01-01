@@ -15,7 +15,13 @@ window.GM_xmlhttpRequest = options => options.onerror?.(new Error('本地预览�
 window.unsafeWindow = window
 window.open = () => null
 
-if (new URLSearchParams(location.search).get('bank') === 'local') {
+if (new URLSearchParams(location.search).has('formulas')) {
+  document.querySelector('main p').textContent = '点击公式或第 4 题的坐标图可放大。点「加入 6 题」可在侧栏预览。'
+  document.getElementById('sample-questions').replaceChildren(document.getElementById('formula-questions').content)
+} else if (new URLSearchParams(location.search).has('images')) {
+  document.querySelector('main p').textContent = '点「加入 3 题」，点击题图放大，导出后检查题干、选项和答案里的图片。'
+  document.getElementById('sample-questions').replaceChildren(document.getElementById('image-questions').content)
+} else if (new URLSearchParams(location.search).get('bank') === 'local') {
   document.querySelector('main p').textContent = '先点「加入 4 题」，再换到第二组。两组有 1 道重复题，追加 2 道新题后清单里共 6 题。'
   const switcher = document.getElementById('switch-sample')
   const sheet = document.getElementById('sample-questions')

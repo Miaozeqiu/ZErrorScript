@@ -6,8 +6,9 @@
 
 import { mappingRecognize } from '../../utils/cx-decrypt.js';
 import {
-  extractContentWithImages, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
+  normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
 } from './common.js';
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 
 // 解析子题目（小题）
@@ -17,6 +18,7 @@ import { clearQuestionUI, renderQuestion } from '../ui.js';
 //   C. 作业页  .filling_answer         (完型填空，.filling_num + .stem_answer .hoverDiv)
 const parseSubQuestion = (subEl) => {
   try {
+    const { read, finish } = questionContent()
     let type = 'single_choice';
     let title = '未知子题';
     const options = [];
@@ -33,15 +35,15 @@ const parseSubQuestion = (subEl) => {
       const clearDiv = subEl.querySelector('.clear');
       if (clearDiv) {
         const contentEl = clearDiv.querySelector('.clearfix');
-        if (contentEl) title = extractContentWithImages(contentEl).trim();
+        if (contentEl) title = read(contentEl).trim();
       }
 
       subEl.querySelectorAll('ul.choice li, .Zy_ulTop.choice li').forEach(el => {
         const spans = el.querySelectorAll('span.fl');
         if (spans.length >= 2) {
-          options.push(extractContentWithImages(spans[1]).trim());
+          options.push(read(spans[1]).trim());
         } else {
-          options.push(normalizeOption(extractContentWithImages(el)));
+          options.push(normalizeOption(read(el)));
         }
       });
 
@@ -51,12 +53,10 @@ const parseSubQuestion = (subEl) => {
       const typeText = readType?.innerText || readType?.textContent || '';
       type = questionType(typeText);
 
-      const titClone = readerTit.cloneNode(true);
-      titClone.querySelector('.read_type')?.remove();
-      title = extractContentWithImages(titClone).replace(/^[（(]\d+[）)]\s*/, '').trim();
+      title = read(readerTit, '.read_type').replace(/^[（(]\d+[）)]\s*/, '').trim();
 
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(normalizeOption(extractContentWithImages(el)));
+        options.push(normalizeOption(read(el)));
       });
 
     } else if (fillingNum) {
@@ -65,7 +65,7 @@ const parseSubQuestion = (subEl) => {
       title = (fillingNum.innerText || fillingNum.textContent || '').trim();
 
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(normalizeOption(extractContentWithImages(el)));
+        options.push(normalizeOption(read(el)));
       });
     }
 
@@ -90,11 +90,9 @@ const parseSubQuestion = (subEl) => {
           const pEl = myAnswerEl.querySelector('p');
           let text;
           if (pEl) {
-            text = extractContentWithImages(pEl).trim();
+            text = read(pEl).trim();
           } else {
-            const clone = myAnswerEl.cloneNode(true);
-            clone.querySelectorAll('.answerFont, p.clear').forEach(el => el.remove());
-            text = (clone.innerText || clone.textContent || '')
+            text = read(myAnswerEl, '.answerFont, p.clear')
               .replace(/^第[一二三四五六七八九十\d]+空[：:]\s*/, '')
               .replace(/\u00a0/g, ' ')
               .trim();
@@ -110,22 +108,22 @@ const parseSubQuestion = (subEl) => {
       } else {
         const rightAnsEl = subEl.querySelector('.mark_answer .rightAnswerContent, .mark_fill .rightAnswerContent, .rightAnswerContent');
         if (rightAnsEl) {
-          answer = normalizeFillBlankAnswer(extractContentWithImages(rightAnsEl).trim());
+          answer = normalizeFillBlankAnswer(read(rightAnsEl).trim());
         }
       }
     } else {
       // 非填空：做对取“我的答案”，否则尝试正确答案区域
       if (subEl.querySelector('.marking_dui')) {
         const myAnswerEl = subEl.querySelector('.myAnswer .answerCon');
-        if (myAnswerEl) answer = extractContentWithImages(myAnswerEl).trim();
+        if (myAnswerEl) answer = read(myAnswerEl).trim();
       }
       if (answer === '未找到答案') {
         const rightAnsEl = subEl.querySelector('.mark_answer .rightAnswerContent, .mark_fill .rightAnswerContent, .rightAnswerContent');
-        if (rightAnsEl) answer = extractContentWithImages(rightAnsEl).trim();
+        if (rightAnsEl) answer = read(rightAnsEl).trim();
       }
     }
 
-    return { title, type, options, answer };
+    return finish({ title, type, options, answer });
   } catch (error) {
     console.error('解析子题失败:', error);
     return null;
@@ -135,6 +133,7 @@ const parseSubQuestion = (subEl) => {
 // 解析单个题目
 const parseChapterQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     // 章节测验常见结构: div.TiMu
     const id = questionEl.getAttribute('data-id') || questionEl.id || ('q_' + Math.random());
     
@@ -146,23 +145,8 @@ const parseChapterQuestion = (questionEl) => {
     if (!titleEl) titleEl = questionEl.querySelector('.mark_name .qtContent'); // 兼容作业样式
     if (!titleEl) titleEl = questionEl.querySelector('.timu_title');
     
-    // 如果仍然找不到，尝试直接获取 .Zy_TItle 的文本，并手动清理
-    if (!titleEl) {
-        const zyTitle = questionEl.querySelector('.Zy_TItle');
-        if (zyTitle) {
-            // 克隆节点以避免修改原始 DOM
-            const clone = zyTitle.cloneNode(true);
-            // 移除不需要的元素，如操作按钮
-            const removeSelectors = ['.zerror-xxt-parser-marker', '.zerror-xxt-parser-btn', '.TiMu_ico', 'i.fl'];
-            removeSelectors.forEach(sel => {
-                const els = clone.querySelectorAll(sel);
-                els.forEach(el => el.remove());
-            });
-            titleEl = clone;
-        }
-    }
-
-    const title = titleEl ? normalizeQuestionTitle(extractContentWithImages(titleEl)) : '未知题目';
+    if (!titleEl) titleEl = questionEl.querySelector('.Zy_TItle');
+    const title = titleEl ? normalizeQuestionTitle(read(titleEl, '.TiMu_ico, i.fl')) : '未知题目';
     const typeText = questionEl.querySelector('.TiMu_ico')?.innerText
       || questionEl.querySelector('.mark_name .colorShallow')?.innerText
       || titleEl?.innerText || questionEl.querySelector('.newZy_TItle')?.innerText || '';
@@ -178,7 +162,7 @@ const parseChapterQuestion = (questionEl) => {
         const subData = parseSubQuestion(subEl);
         if (subData) children.push(subData);
       });
-      return { id, title, type, options: [], answer: '', children };
+      return finish({ id, title, type, options: [], answer: '', children });
     }
 
     // 选项
@@ -189,7 +173,7 @@ const parseChapterQuestion = (questionEl) => {
     
     optionEls.forEach(el => {
       const content = el.querySelector('a') || el;
-      options.push(normalizeOption(extractContentWithImages(content)));
+      options.push(normalizeOption(read(content)));
     });
 
     // 答案
@@ -198,19 +182,19 @@ const parseChapterQuestion = (questionEl) => {
     const answerEl = questionEl.querySelector('.Py_answer');
     if (answerEl) {
         // 格式通常为 "正确答案： A"
-        const text = extractContentWithImages(answerEl);
+        const text = read(answerEl);
         const match = text.match(/正确答案[:：]\s*([\s\S]*?)(?=(?:我的答案|答案解析|解析|得分)[:：]|$)/);
         answer = (match?.[1] ?? text).trim() || '未找到答案';
     } else {
         // 兼容作业样式
         const rightAnsEl = questionEl.querySelector('.mark_answer .rightAnswerContent');
         if (rightAnsEl) {
-            answer = extractContentWithImages(rightAnsEl);
+            answer = read(rightAnsEl);
         } else {
              // 尝试 .correctAnswer .answerCon
              const correctAnsCon = questionEl.querySelector('.correctAnswer .answerCon');
              if (correctAnsCon) {
-                 answer = extractContentWithImages(correctAnsCon);
+                 answer = read(correctAnsCon);
              } else {
                 // 尝试从 .correctAnswerBx .correctAnswer 提取（针对名词解释等题型）
                 // 这种结构下，答案通常在第二个 .correctAnswer div 中，或者包含 .marTop6
@@ -221,7 +205,7 @@ const parseChapterQuestion = (questionEl) => {
                         const caDivs = correctAnswerBlock.querySelectorAll('.correctAnswer');
                         const answers = [];
                         caDivs.forEach(div => {
-                            const text = extractContentWithImages(div);
+                            const text = read(div);
                             // 排除 "正确答案：" 标签
                             if (!text.startsWith('正确答案：')) {
                                 // 移除 "第一空：" "第二空：" 等前缀
@@ -240,12 +224,12 @@ const parseChapterQuestion = (questionEl) => {
                     if (answer === '未找到答案') {
                         const contentDiv = correctAnswerBlock.querySelector('.correctAnswer.marTop6');
                         if (contentDiv) {
-                            answer = extractContentWithImages(contentDiv);
+                            answer = read(contentDiv);
                         } else {
                             // 如果没有 marTop6，尝试获取所有 .correctAnswer，排除包含“正确答案”标签的那个
                             const caDivs = correctAnswerBlock.querySelectorAll('.correctAnswer');
                             for (let i = 0; i < caDivs.length; i++) {
-                                const divText = extractContentWithImages(caDivs[i]);
+                                const divText = read(caDivs[i]);
                                 if (!divText.startsWith('正确答案')) {
                                     answer = divText;
                                     break;
@@ -264,7 +248,7 @@ const parseChapterQuestion = (questionEl) => {
                          // 如果已做答且正确，提取“我的答案”作为正确答案
                          const myAnswerEl = questionEl.querySelector('.myAnswer .answerCon');
                          if (myAnswerEl) {
-                             answer = extractContentWithImages(myAnswerEl);
+                             answer = read(myAnswerEl);
                          }
                      } else {
                          // 如果没有正确答案，也没有 marking_dui，则认为是错题或未做题，不提取答案
@@ -283,7 +267,7 @@ const parseChapterQuestion = (questionEl) => {
             const caDivs = correctAnswerBlock.querySelectorAll('.correctAnswer');
             const answers = [];
             caDivs.forEach(div => {
-                const text = extractContentWithImages(div);
+                const text = read(div);
                 // 排除 "正确答案：" 标签
                 if (!text.startsWith('正确答案：')) {
                     // 移除 "第一空：" "第二空：" 等前缀
@@ -305,17 +289,7 @@ const parseChapterQuestion = (questionEl) => {
         answer = normalizeFillBlankAnswer(answer)
     }
 
-    if (answer === '未找到答案') {
-        console.warn('【未找到答案】题目', title);
-    }
-
-    return {
-      id,
-      title,
-      type,
-      options,
-      answer
-    };
+    return finish({ id, title, type, options, answer });
   } catch (error) {
     console.error('解析章节题目失败:', error);
     return null;

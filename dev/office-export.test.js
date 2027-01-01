@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { strFromU8, unzipSync } from 'fflate'
 import { JSDOM } from 'jsdom'
@@ -12,6 +13,10 @@ function unpack(bytes, main) {
   assert.ok(bytes instanceof Uint8Array)
   const parts = {}
   for (const [name, data] of Object.entries(unzipSync(bytes))) {
+    if (name.includes('/media/')) {
+      parts[name] = data
+      continue
+    }
     const xml = parser.parseFromString(strFromU8(data), 'application/xml')
     assert.equal(xml.querySelector('parsererror'), null, name)
     assert.equal(xml.querySelector('[TargetMode="External"]'), null)
@@ -95,4 +100,72 @@ test('Excel 续行能拼回全部内容，不截断 Unicode 字符、换行或�
   assert.equal(rows[1][4] + rows[2][4], answer)
   assert.match(rows[1][3], /Z\. 25\n27\. 26$/)
   assert.ok(rows.flat().every(text => text.length <= 32767 && text.split('\n').length <= 254))
+})
+
+const src = 'https://img.invalid/q?size=110&v=2'
+const png = readFileSync(new URL('../src/assets/panel/monkey-32.png', import.meta.url))
+const picture = { width: 32, height: 32, data: 'data:image/png;base64,' + png.toString('base64') }
+
+test('Word 和 Excel 把材料、题干、选项和答案的相同图片内嵌一份，缺图保留原地址', () => {
+  const missing = 'https://img.invalid/unavailable.png?x=2&y=3'
+  const questions = [exportQuestion({
+    title: '阅读 ' + src, type: 'reading', imageUrls: [src], children: [{
+      type: 'short_answer', title: src, options: [src, missing], answer: src, imageUrls: [src, missing],
+    }],
+  })]
+  const pictures = new Map([[src, picture]])
+  const word = unpack(createDocx(questions, pictures), 'word/document.xml')
+  const excel = unpack(createXlsx(questions, pictures), 'xl/workbook.xml')
+  for (const [files, main, dir] of [[word, 'word/document.xml', 'word'], [excel, 'xl/worksheets/sheet1.xml', 'xl']]) {
+    assert.equal(Object.keys(files).filter(f => f.includes('/media/')).length, 1)
+    assert.deepEqual(Buffer.from(files[dir + '/media/image1.png']), png)
+    assert.ok(files[main].documentElement.textContent.includes(missing))
+    assert.ok(!files[main].documentElement.textContent.includes(src))
+    const container = dir === 'word' ? files[main] : files['xl/drawings/drawing1.xml']
+    assert.deepEqual(Array.from(container.getElementsByTagName('a:blip'), el => el.getAttribute('r:embed')),
+      Array(4).fill('rIdImage1'))
+  }
+  assert.equal(excel['xl/drawings/_rels/drawing1.xml.rels'].querySelector('Relationship').getAttribute('Target'),
+    '../media/image1.png')
+  assert.deepEqual(Array.from(excel['xl/drawings/drawing1.xml'].getElementsByTagName('xdr:col'), el => el.textContent),
+    ['2', '2', '3', '4'])
+})
+
+test('Excel 带长文本和多张图片的题目按行展开，图片不越过行底', () => {
+  const answer = '逐步推导\n'.repeat(50)
+  const question = exportQuestion({ title: Array(15).fill(src).join(' '), imageUrls: [src], answer: answer.trim() })
+  const pictures = new Map([[src, { ...picture, width: 320, height: 560 }]])
+  const files = unpack(createXlsx([question], pictures), 'xl/workbook.xml')
+  const rows = [...files['xl/worksheets/sheet1.xml'].querySelectorAll('row')]
+  assert.ok(rows.length > 3)
+  assert.equal(rows.slice(1).map(row => row.children[4].textContent).join(''), answer.trim())
+  const anchors = files['xl/drawings/drawing1.xml'].getElementsByTagName('xdr:oneCellAnchor')
+  assert.equal(anchors.length, 15)
+  for (const anchor of anchors) {
+    const row = rows[anchor.getElementsByTagName('xdr:row')[0].textContent]
+    const y = Number(anchor.getElementsByTagName('xdr:rowOff')[0].textContent)
+    const height = Number(anchor.getElementsByTagName('xdr:ext')[0].getAttribute('cy'))
+    const points = Number(row.getAttribute('ht'))
+    assert.ok(points <= 409 && (y + height) / 12700 <= points)
+  }
+})
+
+test('Word 将两张公式图按原顺序嵌在同一段，按正文宽高缩小，保留原图文件', () => {
+  const first = 'https://site.invalid/eq-one', second = 'https://site.invalid/eq-two'
+  const q = exportQuestion({
+    title: '若 ' + first + ' 且 ' + second + ' ，求 x。', answer: '3', type: 'calculation',
+    imageUrls: [first, second], imageSizes: [{ width: 77 }, { height: 24 }],
+  })
+  const pictures = new Map(q.imageUrls.map(url => [url, { ...picture, width: 308, height: 96 }]))
+  const doc = unpack(createDocx([q], pictures), 'word/document.xml')
+  const paragraph = doc['word/document.xml'].getElementsByTagName('w:p')[1]
+  const content = [...paragraph.getElementsByTagName('w:r')].map(node => {
+    const drawing = node.getElementsByTagName('wp:extent')[0]
+    if (!drawing) return node.textContent
+    assert.equal(Number(drawing.getAttribute('cx')), 77 * 9525)
+    assert.equal(Number(drawing.getAttribute('cy')), 24 * 9525)
+    return node.getElementsByTagName('a:blip')[0].getAttribute('r:embed')
+  })
+  assert.deepEqual(content, ['1. 【计算题】', '若 ', 'rIdImage1', ' 且 ', 'rIdImage2', ' ，求 x。'])
+  assert.deepEqual(Buffer.from(doc['word/media/image1.png']), png)
 })

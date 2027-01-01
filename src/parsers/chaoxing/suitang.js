@@ -4,22 +4,21 @@
  */
 
 import {
-  extractContentWithImages, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
+  normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
 } from './common.js';
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 
 // 解析单个题目
 const parseSuitangQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     // 题干
     const nameEl = questionEl.querySelector('.question-name');
     let title = '未知题目';
     
     if (nameEl) {
-        const titleClone = nameEl.cloneNode(true);
-        const typeSpan = titleClone.querySelector('.grey-text');
-        if (typeSpan) typeSpan.remove();
-        title = normalizeQuestionTitle(extractContentWithImages(titleClone));
+        title = normalizeQuestionTitle(read(nameEl, '.grey-text'));
     }
 
     const typeText = nameEl?.querySelector('.grey-text')?.innerText || nameEl?.innerText || '';
@@ -48,7 +47,7 @@ const parseSuitangQuestion = (questionEl) => {
              
              optionEls = candidates.filter(el => {
                  // 排除空元素
-                 return el.innerText && el.innerText.trim().length > 0;
+                 return el.innerText?.trim() || el.querySelector('img');
              });
         }
     }
@@ -64,7 +63,7 @@ const parseSuitangQuestion = (questionEl) => {
         const allCandidates = Array.from(questionEl.querySelectorAll('div, p, li, dd'));
         optionEls = allCandidates.filter(el => {
              if (el.closest('.question-name, .pn-val, .pn-val-item, .mark_answer')) return false;
-             const text = el.innerText.trim();
+             const text = read(el);
              return normalizeOption(text) !== text;
         });
     }
@@ -73,7 +72,7 @@ const parseSuitangQuestion = (questionEl) => {
     // 暂时不实现，因为很难区分普通文本
 
     optionEls.forEach(el => {
-      const optText = normalizeOption(extractContentWithImages(el));
+      const optText = normalizeOption(read(el));
       if (optText) options.push(optText);
     });
 
@@ -86,30 +85,25 @@ const parseSuitangQuestion = (questionEl) => {
         // 多空填空题：正确答案在 .pn-val-list .pn-val-item 里
         const valItems = parent.querySelectorAll('.pn-val-item');
         if (valItems.length > 0) {
-          answer = Array.from(valItems, item => extractContentWithImages(item)).join('###');
+          answer = Array.from(valItems, item => read(item)).join('###');
         } else {
           const valEl = parent.querySelector('.pn-val');
-          if (valEl) answer = extractContentWithImages(valEl);
+          if (valEl) answer = read(valEl);
         }
       } else {
         const valEl = parent.querySelector('.pn-val');
-        if (valEl) answer = extractContentWithImages(valEl);
+        if (valEl) answer = read(valEl);
       }
     }
 
     if (answer === '未找到答案') {
       const answerEl = questionEl.querySelector('.mark_answer .rightAnswerContent');
-      if (answerEl) answer = extractContentWithImages(answerEl);
+      if (answerEl) answer = read(answerEl);
     }
 
     if (type === 'fill_blank') answer = normalizeFillBlankAnswer(answer);
 
-    return {
-      title,
-      type,
-      options,
-      answer
-    };
+    return finish({ title, type, options, answer });
   } catch (error) {
     console.error('解析随堂题目失败:', error);
     return null;

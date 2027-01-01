@@ -3,14 +3,6 @@
  * 供 chapter.js / homework.js / exam_review.js / examing.js 共用
  */
 
-// 规范化 URL（内部使用）
-const normalizeUrl = (url) => {
-  if (!url) return '';
-  if (url.startsWith('//')) return window.location.protocol + url;
-  if (url.startsWith('/')) return window.location.origin + url;
-  return url;
-};
-
 // 仅使用页面向当前用户展示的题目和答案。
 export function displayed(node) {
   if (!node || node.closest('[hidden], [aria-hidden="true"]')) return false
@@ -20,29 +12,6 @@ export function displayed(node) {
   }
   return true
 }
-
-// 提取内容并保留图片 URL 及音频引用（支持跨文档/iframe）
-export const extractContentWithImages = (element) => {
-  if (!element) return '';
-  const clone = element.cloneNode(true);
-  const doc = element.ownerDocument || document;
-
-  // 音频 iframe → [音频:filename]
-  clone.querySelectorAll('iframe.ans-insertaudio-module, iframe[module="_insertaudio"]').forEach(iframe => {
-    const filename = iframe.getAttribute('filename') || iframe.getAttribute('name') || '';
-    const objectId = iframe.getAttribute('data') || '';
-    const label = filename || objectId || '音频';
-    iframe.parentNode.replaceChild(doc.createTextNode(`[音频:${label}]`), iframe);
-  });
-
-  // 图片 → URL 文本
-  clone.querySelectorAll('img').forEach(img => {
-    const src = normalizeUrl(img.getAttribute('src') || '');
-    if (src) img.parentNode.replaceChild(doc.createTextNode(src), img);
-  });
-
-  return clone.innerText.trim();
-};
 
 // 数字本身可能是题干的一部分，句点后紧接数字时也不能当作题号。
 export const normalizeQuestionTitle = value => value.trim()

@@ -15,7 +15,7 @@ const material = exportQuestion({
 const empty = exportQuestion({ title: '简答', type: 'short_answer', answer: '未找到答案' })
 const personal = exportQuestion({ title: '简答', type: 'short_answer', answer: '我的内容' }, true)
 
-test('清空当页后只给出撤销，同页重绘不自动恢复，换页后先询问', async t => {
+test('清空后可立即导入本页或撤销，同页重绘不自动恢复，换页后先询问', async t => {
   const scope = effectScope()
   t.after(() => scope.stop())
   const result = shallowRef(null)
@@ -28,15 +28,24 @@ test('清空当页后只给出撤销，同页重绘不自动恢复，换页后�
   result.value = structuredClone(page)
   await nextTick()
   assert.equal(list.added, 0)
-  assert.equal(list.canAddPage, false)
+  assert.equal(list.pageCount, 1)
+  assert.equal(list.canAddPage, true)
+  assert.ok(list.undo)
   assert.deepEqual(list.items, [])
   assert.deepEqual(list.uploadItems, [])
   list.restore()
   assert.equal(list.items[0].title, '原题')
+  assert.equal(list.canAddPage, false)
+  list.decide('clear')
+  list.decide('use-page')
+  assert.equal(list.items.length, 1)
+  assert.equal(list.items[0].title, '原题')
+  assert.equal(list.undo, null)
   list.decide('clear')
   result.value = { questions: [{ title: '另一题', type: 'fill_blank', answer: '5' }] }
   await nextTick()
   assert.equal(list.added, 1)
+  assert.equal(list.canAddPage, false)
   assert.equal(list.undo, null)
   assert.deepEqual(list.items, [])
   assert.deepEqual(list.uploadItems, [])
@@ -100,6 +109,20 @@ test('JSON 保留题目层级和空位，排除网页节点、编号及账号字
   assert.deepEqual(questions[0].children[1].answers, ['0', '', '3.14'])
   assert.deepEqual(questions[1].answers, [])
   assert.equal(questions[2].personal, true)
+})
+
+test('两道只有临时图片的题使用相同标记时，仍分别确认并追加', async t => {
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const result = shallowRef(null)
+  const list = scope.run(() => useQuestionList(result))
+  for (const id of ['a', 'b']) {
+    result.value = { questions: [{ title: '[本地图1]', imageUrls: ['blob:https://img.invalid/' + id] }] }
+    await nextTick()
+    assert.equal(list.added, 1)
+    list.decide('append')
+  }
+  assert.deepEqual(list.items.map(q => q.imageUrls[0]), ['blob:https://img.invalid/a', 'blob:https://img.invalid/b'])
 })
 
 test('TXT 中文编码、选择题、多个填空和个人作答与预览一致', async () => {

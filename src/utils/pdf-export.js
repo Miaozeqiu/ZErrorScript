@@ -1,4 +1,6 @@
 import { answerLines, optionLabel } from './question-format.js'
+import { exportParts } from './question-images.js'
+import { imageSize, loadImage } from './image-data.js'
 
 // A4，以磅排版，按 180 dpi 栅格化。用本机中文字体绘制，不依赖阅读器的字体库。
 const WIDTH = 595, HEIGHT = 842, SCALE = 2.5
@@ -24,17 +26,64 @@ function wrap(ctx, text, width) {
   return result
 }
 
-function layout(ctx, question, number, depth = 0) {
+// 行内小图和公式随文字换行，大图独占一行。图片按整行高度分页，不切开。
+function richLines(ctx, parts, width) {
+  const lines = []
+  let fragments = [], cursor = 0, height = LINE
+  function flush() {
+    lines.push({ fragments, height })
+    fragments = []
+    cursor = 0
+    height = LINE
+  }
+  for (const part of parts) {
+    if (part.picture) {
+      const size = imageSize(part.picture, width, 410, 0.75)
+      const large = size.height > LINE * 2
+      if (cursor && (large || cursor + size.width > width)) flush()
+      fragments.push({ picture: part.picture, ...size, offset: cursor })
+      height = Math.max(height, size.height + 5)
+      cursor += size.width
+      if (large) flush()
+    } else {
+      let buffer = ''
+      function emit() {
+        if (!buffer) return
+        fragments.push({ text: buffer, offset: cursor })
+        cursor += ctx.measureText(buffer).width
+        buffer = ''
+      }
+      for (const ch of part.text.replace(/\r\n?/g, '\n')) {
+        if (ch === '\n' || cursor + ctx.measureText(buffer + ch).width > width) {
+          emit()
+          flush()
+          if (ch === '\n') continue
+        }
+        if (!cursor && !buffer && ch === ' ' && lines.length) continue
+        buffer += ch
+      }
+      emit()
+    }
+  }
+  if (fragments.length || !lines.length) flush()
+  return lines
+}
+
+function layout(ctx, question, number, pictures, depth = 0) {
   const rows = []
   const left = LEFT + Math.min(depth, 5) * 16
   function paragraph(text, label, x, color, face, gap, continuation = false) {
     ctx.font = bold
     const start = x + (label ? ctx.measureText(label).width + 7 : 0)
     ctx.font = face
-    const lines = wrap(ctx, text, WIDTH - LEFT - start)
+    const width = WIDTH - LEFT - start
+    const parts = exportParts(text, question.imageUrls, pictures, question.imageSizes)
+    const lines = parts.some(p => p.picture) ? richLines(ctx, parts, width)
+      : wrap(ctx, parts.map(p => p.text).join(''), width).map(line => ({ line, height: LINE }))
+    const total = lines.reduce((n, row) => n + row.height, 0)
     lines.forEach((line, i) => rows.push({
-      line, start, color, face, x, label: i || continuation ? '' : label,
-      gap: i ? 0 : gap, keep: i ? LINE : lines.length * LINE,
+      ...line, start, color, face, x, label: i || continuation ? '' : label,
+      gap: i ? 0 : gap, keep: i ? line.height : total,
     }))
   }
   const { typeName, title, options, children } = question
@@ -45,10 +94,10 @@ function layout(ctx, question, number, depth = 0) {
     paragraph(answer, label, left + 16, BROWN, body, i ? 0 : 4, i > 0)
   })
   children.forEach((child, i) => {
-    for (const row of layout(ctx, child, `（${i + 1}）`, depth + 1)) rows.push(row)
+    for (const row of layout(ctx, child, `（${i + 1}）`, pictures, depth + 1)) rows.push(row)
   })
   // 一页能放下的整题一起移动。长材料题则按子题、段落、行逐级分页。
-  const height = rows.reduce((sum, row) => sum + LINE + row.gap, 0) - rows[0].gap
+  const height = rows.reduce((sum, row) => sum + row.height + row.gap, 0) - rows[0].gap
   if (height <= BOTTOM - TOP) rows[0].keep = height
   return rows
 }
@@ -89,7 +138,7 @@ function pdf(images, width, height) {
   return new Blob(parts, { type: 'application/pdf' })
 }
 
-export async function createPdf(questions) {
+export async function createPdf(questions, pictures = new Map()) {
   if (!questions.length) throw new Error('没有可导出的题目')
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(WIDTH * SCALE)
@@ -119,8 +168,8 @@ export async function createPdf(questions) {
   try {
     newPage()
     for (const [i, question] of questions.entries()) {
-      for (const row of layout(ctx, question, `${i + 1}.`)) {
-        const keep = row.keep > BOTTOM - TOP ? 2 * LINE : row.keep
+      for (const row of layout(ctx, question, `${i + 1}.`, pictures)) {
+        const keep = row.keep > BOTTOM - TOP ? Math.max(row.height, 2 * LINE) : row.keep
         if (y + row.gap + keep > BOTTOM && y > TOP) {
           images.push(await jpeg(canvas))
           newPage()
@@ -129,11 +178,23 @@ export async function createPdf(questions) {
         ctx.fillStyle = row.color
         if (row.label) {
           ctx.font = bold
-          ctx.fillText(row.label, row.x, y + 15)
+          ctx.fillText(row.label, row.x, y + 15 + (row.height - LINE) / 2)
         }
         ctx.font = row.face
-        ctx.fillText(row.line, row.start, y + 15)
-        y += LINE
+        if (row.fragments) {
+          for (const part of row.fragments) {
+            const x = row.start + part.offset
+            if (part.picture) {
+              const image = await loadImage(part.picture.data)
+              ctx.drawImage(image, x, y + (row.height - part.height) / 2, part.width, part.height)
+            } else {
+              ctx.fillText(part.text, x, y + 15 + (row.height - LINE) / 2)
+            }
+          }
+        } else {
+          ctx.fillText(row.line, row.start, y + 15)
+        }
+        y += row.height
       }
     }
     images.push(await jpeg(canvas))

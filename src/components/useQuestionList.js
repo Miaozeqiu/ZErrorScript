@@ -1,12 +1,15 @@
 import { computed, onScopeDispose, reactive, shallowRef, watch } from 'vue'
 import { exportQuestion } from '../utils/question-format.js'
-import { appendQuestions } from '../utils/question-export.js'
+import { appendQuestions, questionKey } from '../utils/question-export.js'
+import { isWebImage } from '../utils/question-images.js'
 import { useSharedQuestions } from './useSharedQuestions.js'
 
 // 补齐空答案和编辑个人作答仍是原题。已有标准答案发生变化时保留两个版本供选择。
 function isAnswerRefresh(before, after) {
   return before.length === after.length && before.every((item, i) => {
     const next = after[i]
+    // 不同题目的临时图片可能共用同一个「本地图 1」标记，不能把换题误认为补录答案。
+    if (item.imageUrls?.some((src, j) => !isWebImage(src) && next.imageUrls?.[j] !== src)) return false
     return item.title === next.title && item.type === next.type && item.personal === next.personal &&
       item.options.length === next.options.length && item.options.every((option, j) => option === next.options[j]) &&
       (item.personal || !item.answers.length || JSON.stringify(item.answers) === JSON.stringify(next.answers)) &&
@@ -15,8 +18,8 @@ function isAnswerRefresh(before, after) {
 }
 
 // 跨题组只保存题目内容。上传时恢复解析器的答案格式，不保留旧页面的节点或写入权限。
-function forUpload({ title, type, options, answers, children }) {
-  return { title, type, options, answer: answers.join('###'), children: children.map(forUpload) }
+function forUpload({ title, type, options, answers, children, imageUrls }) {
+  return { title, type, options, answer: answers.join('###'), children: children.map(forUpload), imageUrls }
 }
 
 // batch 是本页候选题。只有用户确认的 items 才会出现在题卡、下载和批量上传中。
@@ -35,20 +38,20 @@ export function useQuestionList(result, paused) {
   })
   const merged = computed(() => appendQuestions(items.value, batch.value))
   const pageQuestions = computed(() => result.value?.questions)
-  const hasSource = computed(() => !!pageQuestions.value?.length)
-  const available = computed(() => !hasSource.value || items.value === batch.value
+  // 清单会跨页保留，当前页总数只取本次解析结果，包含与清单重复的题目。
+  const pageCount = computed(() => pageQuestions.value?.length ?? 0)
+  const available = computed(() => !pageCount.value || items.value === batch.value
     ? 0 : merged.value.length - items.value.length)
   const added = computed(() => ignored.value ? 0 : available.value)
-  // 清空的正好是本页题目时，撤销和重新添加作用相同，只提供撤销。
-  const canAddPage = computed(() => !items.value.length && !added.value && available.value > 0 &&
-    (!undo.value || JSON.stringify(undo.value.items) !== JSON.stringify(merged.value)))
+  // 清空后可立即导入当前页，撤销则恢复清空前的整份清单。
+  const canAddPage = computed(() => !items.value.length && !added.value && available.value > 0)
   const uploadItems = computed(() => {
     // 当前题目沿用原对象，题旁按钮可同步显示上传进度。换页后只匹配内容完全一致的题目。
     const current = pageQuestions.value
     if (!current) return items.value.map(forUpload)
     if (items.value === batch.value) return current
-    const byContent = new Map(batch.value.map((item, i) => [JSON.stringify(item), current[i]]))
-    return items.value.map(item => byContent.get(JSON.stringify(item)) ?? forUpload(item))
+    const byContent = new Map(batch.value.map((item, i) => [questionKey(item), current[i]]))
+    return items.value.map(item => byContent.get(questionKey(item)) ?? forUpload(item))
   })
   function forgetUndo() {
     clearTimeout(timer)
@@ -61,9 +64,9 @@ export function useQuestionList(result, paused) {
     if (JSON.stringify(batch.value) === JSON.stringify(incoming)) return
     if (isAnswerRefresh(batch.value, incoming)) {
       // 只更新已经收入清单的题。用户尚未确认的题目仍待确认。
-      const updates = new Map(batch.value.map((q, i) => [JSON.stringify(q), incoming[i]]))
+      const updates = new Map(batch.value.map((q, i) => [questionKey(q), incoming[i]]))
       const refresh = questions => questions === batch.value ? incoming :
-        questions.map(q => updates.get(JSON.stringify(q)) || q)
+        questions.map(q => updates.get(questionKey(q)) || q)
       if (sync()) {
         const next = refresh(items.value)
         const changed = next.some((item, i) => item !== items.value[i])
@@ -88,7 +91,7 @@ export function useQuestionList(result, paused) {
       if (!commit([], 'clear')) return
       ignored.value = true
       message = '已清空 ' + before.items.length + ' 题'
-    } else if (action === 'use-page' && !items.value.length && hasSource.value) {
+    } else if (action === 'use-page' && !items.value.length && pageCount.value) {
       if (!commit(merged.value, 'append')) return
       ignored.value = false
     } else if (!added.value) {
@@ -118,7 +121,7 @@ export function useQuestionList(result, paused) {
 
   onScopeDispose(forgetUndo)
   return reactive({
-    items, batch, added, available, canAddPage, hasSource, uploadItems, undo, decide, restore,
+    items, pageCount, added, available, canAddPage, uploadItems, undo, decide, restore,
     sync, syncError, readFailed, format: 'docx',
   })
 }

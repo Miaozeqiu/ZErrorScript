@@ -312,6 +312,23 @@ test('作业阅读理解保留题干和各小题的可见选项与答案', async
   ])
 })
 
+test('随堂样题单行公式和分式按指定尺寸显示，大幅坐标图单独一行', async t => {
+  const { document, parsers } = openPage(t)
+  const sheet = document.getElementById('sample-questions')
+  sheet.replaceChildren(document.getElementById('formula-questions').content)
+  const { questions } = await parsers.exercise({ previewOnly: true })
+  const [pair, power, fraction, graph] = structuredClone(questions)
+  assert.deepEqual(pair.imageSizes, [{ width: 70 }, { height: 22 }])
+  assert.deepEqual(power.imageSizes, [{ height: 24 }])
+  assert.deepEqual(fraction.imageSizes, [{ height: 36 }])
+  // height: auto 会覆盖 HTML 声明的高度，让高清分式按原图高度撑开题干。
+  for (const image of sheet.querySelectorAll('img[height]')) {
+    assert.notEqual(document.defaultView.getComputedStyle(image).height, 'auto')
+  }
+  assert.equal(graph.imageSizes, undefined)
+  assert.ok(graph.title.endsWith('\nhttps://preview.invalid/figures/parabola.svg'))
+})
+
 test('随堂练习单题连续点击只写一次，刷新题目后仍显示已入卷', async t => {
   const { parsers, document, writes } = openPage(t)
   const context = destination()
@@ -356,4 +373,83 @@ test('教师端作业预览按同组多个题干分隔，只读已显示的标�
   assert.deepEqual(fields(await parsers.teacher(destination())), expected)
   document.querySelector('[data-zerror-question="marker"]').click()
   assert.deepEqual(fields(await parsers.teacher(destination())), expected)
+})
+
+test('学习通图文作业保留原位置的图片网址，上传后原样回读，忽略隐藏图和普通链接', async t => {
+  const { parsers, document, writes } = openPage(t, `
+    <base href="https://preview.invalid/work/">
+    <section class="questionLi">
+      <div class="mark_name"><span class="colorShallow">单选题</span>观察<img data-src="../plot?x=2&amp;y=3" src="/loading.gif">选图</div>
+      <ul class="mark_letter"><li>A. <img data-original="//cdn.invalid/a.png"/></li><li>B. <img src="b.jpg"/></li></ul>
+      <div class="rightAnswerContent"><img src="/answer.webp"><img hidden src="/secret.png"></div>
+    </section>
+    <section class="questionLi">
+      <div class="mark_name"><span class="colorShallow">简答题</span><img data-lazy-src="graph.svg"></div>
+      <div class="rightAnswerContent">参考 https://example.invalid/info</div>
+    </section>`)
+  const ctx = destination()
+  const preview = await parsers.homework(ctx)
+  const title = '观察 https://preview.invalid/plot?x=2&y=3 选图'
+  const options = ['https://cdn.invalid/a.png', 'https://preview.invalid/work/b.jpg']
+  const answer = 'https://preview.invalid/answer.webp'
+  assert.deepEqual(fields(preview), [
+    ['single_choice', title, options, answer],
+    ['short_answer', 'https://preview.invalid/work/graph.svg', [], '参考 https://example.invalid/info'],
+  ])
+  assert.deepEqual([...preview.questions[0].imageUrls], ['https://preview.invalid/plot?x=2&y=3', ...options, answer])
+  assert.deepEqual([...preview.questions[1].imageUrls], ['https://preview.invalid/work/graph.svg'])
+  document.querySelector('[data-zerror-question="marker"]').click()
+  assert.equal(document.querySelectorAll('.zerror-note img').length, 4)
+  for (const question of preview.questions) assert.equal(await preview.addQuestionToExam(question, ctx), 'success')
+  assert.equal(writes.length, 2)
+  assert.doesNotMatch(JSON.stringify(writes), /secret|loading|data:image|blob:|imageUrls|<img/)
+  const reread = destination()
+  const next = await parsers.homework(reread)
+  const saved = reread.existingQuestions.find(q => q.Content === title)
+  assert.deepEqual(JSON.parse(saved.Options), options)
+  assert.equal(saved.Answer, answer)
+  assert.equal(await next.addQuestionToExam(next.questions[0], reread), 'duplicate')
+  assert.equal(writes.length, 2)
+})
+
+test('材料和小题分别记录图片，批量导入只发送链接并保留父子关系', async t => {
+  const { parsers, writes } = openPage(t, `
+    <section class="questionLi">
+      <div class="mark_name"><span class="colorShallow">阅读理解</span><img src="/material.png"></div>
+      <div class="readComprehensionQues"><div class="reading_answer">
+        <div class="reader_answer_tit"><span class="read_type">填空题</span>（1）<img src="/sub.png"></div>
+        <div class="rightAnswerContent"><img src="/correct.png"></div>
+      </div></div>
+    </section>`)
+  const ctx = destination()
+  const result = await parsers.homework(ctx)
+  const [q] = result.questions
+  assert.deepEqual([...q.imageUrls], ['https://preview.invalid/material.png'])
+  assert.deepEqual([...q.children[0].imageUrls], ['https://preview.invalid/sub.png', 'https://preview.invalid/correct.png'])
+  assert.equal(await result.addQuestionToExam(q, ctx), 'success')
+  assert.equal(writes.length, 2)
+  assert.equal(writes[0].body.content, q.imageUrls[0])
+  assert.equal(writes[1].body.answer, q.children[0].imageUrls[1])
+  assert.ok(writes[1].body.parent_id)
+})
+
+test('学习通编辑器的个人作答保留公式图片和多空顺序，不复制标签及事件', async t => {
+  const { parsers } = openPage(t, `
+    <section class="questionLi" id="10">
+      <div class="mark_name"><span class="colorShallow">计算题</span>写出公式</div>
+      <textarea name="answerEditor10">&lt;p&gt;由图可知&lt;img src="formula.svg?x=1&amp;amp;y=2" onerror="invalid()"&gt;&lt;/p&gt;</textarea>
+    </section>
+    <section class="questionLi" id="20">
+      <div class="mark_name"><span class="colorShallow">填空题</span>选图</div>
+      <div class="Answer sub_que_div" dataid="1"><div class="textDIV"></div></div>
+      <div class="Answer sub_que_div" dataid="2"><div class="textDIV">乙</div></div>
+      <input name="answerEditor1" value="&lt;img src='/option.png'&gt;">
+    </section>`)
+  const result = await parsers.exam(destination())
+  assert.deepEqual(fields(result), [
+    ['calculation', '写出公式', [], '由图可知 https://preview.invalid/formula.svg?x=1&y=2'],
+    ['fill_blank', '选图', [], 'https://preview.invalid/option.png###乙'],
+  ])
+  assert.deepEqual([...result.questions[0].imageUrls], ['https://preview.invalid/formula.svg?x=1&y=2'])
+  assert.deepEqual([...result.questions[1].imageUrls], ['https://preview.invalid/option.png'])
 })

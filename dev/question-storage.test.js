@@ -4,6 +4,7 @@ import { effectScope, nextTick, shallowRef } from 'vue'
 import { useQuestionList } from '../src/components/useQuestionList.js'
 import { questionListKey } from '../src/components/useSharedQuestions.js'
 import { exportQuestion } from '../src/utils/question-format.js'
+import { needsUpload } from '../src/parsers/chaoxing/import.js'
 
 const question = title => ({ title, type: 'fill_blank', answer: '1' })
 const record = (id, titles, action = 'replace', parent = '') => JSON.stringify({
@@ -47,7 +48,7 @@ function sandbox(t, initial = null) {
   })
   return {
     list, paused,
-    async parse(title) { result.value = { questions: [question(title)] }; await nextTick() },
+    async parse(title) { result.value = { questions: [typeof title === 'string' ? question(title) : title] }; await nextTick() },
     titles: () => list.items.map(item => item.title),
     set full(value) { full = value },
     get writes() { return writes },
@@ -108,6 +109,48 @@ test('上传中只处理本次确认的快照，结束后立即显示其他页�
   assert.equal(s.writes, 0)
 })
 
+test('跨站读取保留原图地址且恢复上传字段，拒绝无关或不可用于图片的地址', async t => {
+  const src = 'https://img.invalid/fig/?size=2&key=a,b'
+  const image = { ...question('观察 ' + src), options: [src], answer: src, imageUrls: [src] }
+  const snapshot = (id, q) => JSON.stringify({ id, items: [exportQuestion(q)] })
+  const s = sandbox(t, snapshot('1', image))
+  await s.parse('下一页')
+  assert.deepEqual(s.list.uploadItems[0], { ...image, children: [] })
+  assert.equal(s.list.readFailed, false)
+  s.change(snapshot('2', { ...image, imageUrls: ['https://other.invalid/'] }))
+  assert.equal(s.list.readFailed, true)
+  s.change(snapshot('3', { ...image, title: '[本地图1]', imageUrls: ['javascript:void(0)'] }))
+  assert.equal(s.list.readFailed, true)
+  assert.equal(s.list.items[0].title, image.title)
+})
+
+test('旧清单只还原学习平台的常见图片，保留原题和普通链接，不回写存储', t => {
+  const url = 'https://p.ananas.chaoxing.com/star3/origin/fig'
+  const text = '观察' + url + '可知'
+  const s = sandbox(t, record('old', [text, 'https://img.invalid/fig.svg', 'https://mooc1.chaoxing.com/course']))
+  assert.equal(s.list.items[0].title, text)
+  assert.deepEqual(s.list.items[0].imageUrls, [url])
+  assert.equal(s.list.items[1].imageUrls, undefined)
+  assert.equal(s.list.items[2].imageUrls, undefined)
+  assert.equal(s.writes, 0)
+  const next = JSON.parse(record('new', [text]))
+  s.change(JSON.stringify({ ...next, schema: 2 }))
+  assert.equal(s.list.items[0].imageUrls, undefined)
+})
+
+test('旧清单的内嵌图与临时地址不混入上传正文', t => {
+  const data = 'data:image/png;base64,AA=='
+  const temporary = 'blob:https://p.ananas.chaoxing.com/aa-bb-cc'
+  const item = { ...question('下图' + data), options: [temporary], answer: temporary }
+  const s = sandbox(t, JSON.stringify({ id: 'legacy', items: [exportQuestion(item)] }))
+  const q = s.list.uploadItems[0]
+  assert.equal(q.title, '下图[本地图1]')
+  assert.deepEqual(q.options, ['[本地图2]'])
+  assert.equal(q.answer, '[本地图2]')
+  assert.deepEqual(q.imageUrls, [data, temporary])
+  assert.equal(needsUpload(q, undefined, true), false)
+})
+
 test('损坏的值和写入失败都不会丢失现有清单或把未保存的题标为已加入', async t => {
   const s = sandbox(t, record('1', ['甲']))
   await s.parse('乙')
@@ -126,4 +169,20 @@ test('损坏的值和写入失败都不会丢失现有清单或把未保存的�
   assert.equal(s.list.syncError, '')
   s.list.decide('append')
   assert.deepEqual(s.titles(), ['甲', '乙'])
+})
+
+test('共享清单回读公式排版属性，尺寸差异不重复加入，上传保留网址', async t => {
+  const src = 'https://mooc1.chaoxing.com/ananas/latex/p/42?key=abc'
+  const item = { ...question('若 ' + src + ' ，求 x。'), imageUrls: [src], imageSizes: [{ height: 24 }] }
+  const snapshot = { schema: 2, id: 'formulas', items: [exportQuestion(item)] }
+  const s = sandbox(t, JSON.stringify(snapshot))
+  assert.deepEqual(s.list.items[0].imageSizes, [{ height: 24 }])
+  assert.equal(s.list.uploadItems[0].title, item.title)
+  const incoming = { ...item, imageSizes: [{ width: 70 }] }
+  await s.parse(incoming)
+  assert.equal(s.list.added, 0)
+  assert.equal(s.list.items.length, 1)
+  s.change(JSON.stringify({ ...snapshot, id: 'invalid', items: [{ ...snapshot.items[0], imageSizes: [{ width: '100vw' }] }] }))
+  assert.equal(s.list.items[0].imageSizes, undefined)
+  assert.equal(s.list.items[0].title, item.title)
 })

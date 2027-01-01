@@ -4,15 +4,16 @@
  */
 
 import {
-  displayed, extractContentWithImages, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
+  displayed, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
 } from './common.js';
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 
 // 新版作业详情用 stuAnswerContent 展示个人作答，不能直接当成标准答案。
 // 只有页面标明回答正确且没有标准答案时，才能用已批对的作答补全。
-function readAnswer(root, type) {
+function readAnswer(root, type, read) {
   const texts = selector => Array.from(root.querySelectorAll(selector))
-    .filter(displayed).map(extractContentWithImages).filter(Boolean)
+    .filter(displayed).map(read).filter(Boolean)
   let values = texts('.rightAnswerContent')
   if (!values.length) values = texts('dl.mark_fill.colorGreen dd')
   if (!values.length && displayed(root.querySelector('.marking_dui')) && !displayed(root.querySelector('.marking_cuo'))) {
@@ -31,6 +32,7 @@ function readAnswer(root, type) {
 //   D. 作业页  .mark_read .mark_item   (听力题子题，.mark_name.workTextWrap + dl.mark_fill.colorGreen dd)
 const parseSubQuestion = (subEl) => {
   try {
+    const { read, finish } = questionContent()
     let type = 'single_choice';
     let title = '未知子题';
     const options = [];
@@ -50,15 +52,15 @@ const parseSubQuestion = (subEl) => {
       const clearDiv = subEl.querySelector('.clear');
       if (clearDiv) {
         const contentEl = clearDiv.querySelector('.clearfix');
-        if (contentEl) title = extractContentWithImages(contentEl).trim();
+        if (contentEl) title = read(contentEl).trim();
       }
 
       subEl.querySelectorAll('ul.choice li, .Zy_ulTop.choice li').forEach(el => {
         const spans = el.querySelectorAll('span.fl');
         if (spans.length >= 2) {
-          options.push(extractContentWithImages(spans[1]).trim());
+          options.push(read(spans[1]).trim());
         } else {
-          options.push(normalizeOption(extractContentWithImages(el)));
+          options.push(normalizeOption(read(el)));
         }
       });
 
@@ -68,14 +70,12 @@ const parseSubQuestion = (subEl) => {
       const typeText = readType?.innerText || readType?.textContent || '';
       type = questionType(typeText);
 
-      // 题干：克隆标题元素，移除类型标签后取文本
-      const titClone = readerTit.cloneNode(true);
-      titClone.querySelector('.read_type')?.remove();
-      title = extractContentWithImages(titClone).replace(/^[（(]\d+[）)]\s*/, '').trim();
+      // 题干：跳过类型标签，保留题目图文
+      title = read(readerTit, '.read_type').replace(/^[（(]\d+[）)]\s*/, '').trim();
 
       // 选项：.stem_answer 内每个 .hoverDiv 的 .answer_p
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(normalizeOption(extractContentWithImages(el)));
+        options.push(normalizeOption(read(el)));
       });
 
     } else if (fillingNum) {
@@ -84,25 +84,23 @@ const parseSubQuestion = (subEl) => {
       title = (fillingNum.innerText || fillingNum.textContent || '').trim();
 
       subEl.querySelectorAll('.stem_answer .hoverDiv .answer_p').forEach(el => {
-        options.push(normalizeOption(extractContentWithImages(el)));
+        options.push(normalizeOption(read(el)));
       });
     } else if (isMarkItem) {
       // ── D. 作业页 听力题子题结构（.mark_read .mark_item）──────
       const typeText = markNameWorkText.querySelector('.colorShallow')?.innerText || '';
       type = questionType(typeText);
 
-      const titleClone = markNameWorkText.cloneNode(true);
-      titleClone.querySelector('.colorShallow')?.remove();
-      title = extractContentWithImages(titleClone).replace(/^[（(]\d+[）)]\s*/, '').trim();
+      title = read(markNameWorkText, '.colorShallow').replace(/^[（(]\d+[）)]\s*/, '').trim();
 
       subEl.querySelectorAll('.mark_letter li, .stem_answer .hoverDiv .answer_p').forEach(el => {
-        const optionText = normalizeOption(extractContentWithImages(el));
+        const optionText = normalizeOption(read(el));
         if (optionText) options.push(optionText);
       });
     }
 
-    const answer = readAnswer(subEl, type);
-    return { title, type, options, answer };
+    const answer = readAnswer(subEl, type, read);
+    return finish({ title, type, options, answer });
   } catch (error) {
     console.error('解析子题失败:', error);
     return null;
@@ -112,15 +110,14 @@ const parseSubQuestion = (subEl) => {
 // 解析单个题目
 const parseQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     const id = questionEl.id;
     const heading = questionEl.querySelector('.mark_name');
     if (!heading) return null;
     const type = questionType(heading.querySelector('.colorShallow')?.innerText || '');
     // 作答页直接写在标题中，批阅页把题干单独放在 qtContent 中。
     const content = heading.querySelector('.qtContent') || heading;
-    const clone = content.cloneNode(true);
-    clone.querySelector('.colorShallow')?.remove();
-    const title = normalizeQuestionTitle(extractContentWithImages(clone));
+    const title = normalizeQuestionTitle(read(content, '.colorShallow'));
     if (!title) return null;
 
     // 检查是否有子题目
@@ -135,17 +132,17 @@ const parseQuestion = (questionEl) => {
         const subData = parseSubQuestion(subEl);
         if (subData) children.push(subData);
       });
-      return { id, title, type, options: [], answer: '', children };
+      return finish({ id, title, type, options: [], answer: '', children });
     }
 
     // 批阅页把 A. 等标号写进 li，作答页的标号在选项文本之外。
     const labeled = Array.from(questionEl.querySelectorAll('.mark_letter li')).filter(displayed);
     const options = labeled.length
-      ? labeled.map(el => normalizeOption(extractContentWithImages(el)))
+      ? labeled.map(el => normalizeOption(read(el)))
       : Array.from(questionEl.querySelectorAll('.stem_answer .answerBg .answer_p'))
-          .filter(displayed).map(extractContentWithImages);
+          .filter(displayed).map(read);
 
-    return { id, title, type, options, answer: readAnswer(questionEl, type) };
+    return finish({ id, title, type, options, answer: readAnswer(questionEl, type, read) });
   } catch (error) {
     console.error('解析题目失败:', error);
     return null;

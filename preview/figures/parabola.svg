@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1320" viewBox="0 0 960 528">
+  <title>抛物线与横轴交于 A、B 两点，顶点为 P</title>
+  <rect width="960" height="528" fill="#fff"/>
+  <path fill="none" stroke="#dae5ef" stroke-width="1.6"
+    d="M32 32V496M96 32V496M160 32V496M224 32V496M288 32V496M352 32V496M480 32V496M544 32V496M608 32V496M672 32V496M736 32V496M800 32V496M864 32V496M928 32V496
+       M32 64H928M32 128H928M32 256H928M32 320H928M32 384H928M32 448H928"/>
+  <g fill="#233c55">
+    <path fill="none" stroke="#233c55" stroke-width="3" d="M24 192H935M416 497V26"/>
+    <path d="M946 192l-21 -8v16zM416 14l-8 21h16z"/>
+    <path fill="none" stroke="#233c55" stroke-width="3"
+      d="M96 185v7M160 185v7M288 185v7M352 185v7M480 185v7M544 185v7M608 185v7M672 185v7M800 185v7M864 185v7
+         M416 64h7M416 128h7M416 256h7M416 320h7M416 384h7M416 448h7"/>
+    <g font-family="Arial,sans-serif" font-size="24" text-anchor="middle">
+      <text y="223"><tspan x="96">−5</tspan><tspan x="160">−4</tspan><tspan x="211">−3</tspan><tspan x="288">−2</tspan><tspan x="352">−1</tspan><tspan x="396">0</tspan><tspan x="480">1</tspan><tspan x="544">2</tspan><tspan x="608">3</tspan><tspan x="672">4</tspan><tspan x="748">5</tspan><tspan x="800">6</tspan><tspan x="864">7</tspan></text>
+      <text text-anchor="end"><tspan x="401" y="72">2</tspan><tspan x="401" y="136">1</tspan><tspan x="401" y="264">−1</tspan><tspan x="401" y="328">−2</tspan><tspan x="401" y="392">−3</tspan><tspan x="401" y="456">−4</tspan></text>
+    </g>
+    <g font-family="Georgia,serif" font-style="italic" font-size="33">
+      <text x="914" y="170">x</text><text x="436" y="39">y</text>
+    </g>
+  </g>
+  <path fill="none" stroke="#d47824" stroke-width="3" stroke-dasharray="8 7" d="M480 232V448H416"/>
+  <!-- 每格 64 个单位，原点 (416,192)，y = (x − 1)² / 4 − 4。 -->
+  <path fill="none" stroke="#05766e" stroke-width="7" stroke-linecap="round" d="M160 48Q480 848 800 48"/>
+  <g fill="#d65318" stroke="white" stroke-width="3">
+    <circle cx="224" cy="192" r="10"/><circle cx="736" cy="192" r="10"/><circle cx="480" cy="448" r="10"/>
+  </g>
+  <g fill="#a4390e" font-family="Georgia,serif" font-size="36" font-weight="bold" font-style="italic" text-anchor="middle">
+    <text x="253" y="170">A</text><text x="707" y="170">B</text><text x="509" y="490">P</text>
+  </g>
+</svg>

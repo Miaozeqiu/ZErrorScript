@@ -111,6 +111,25 @@ test('更新保留试卷归属，换新上下文回读相同答案时不重复�
   assert.deepEqual(calls.map(c => c.method), ['GET', 'PUT', 'GET'])
 })
 
+test('旧题答案一致时只补齐缺失的选项图片，不覆盖不同的图或其他选项，重读后不重复写入', async () => {
+  const url = 'https://cdn.invalid/figure.png?width=320&v=2'
+  const current = { type: 'single_choice', title: '选出正确的图', answer: 'A', options: [url, '文字'], imageUrls: [url] }
+  const old = { ID: 8, Content: current.title, Type: current.type, Options: '["","文字"]', Answer: current.answer }
+  assert.equal(needsUpload(current, old), true)
+  assert.equal(needsUpload(current, { ...old, Options: ['https://cdn.invalid/other.png', '文字'] }), false)
+  assert.equal(needsUpload(current, { ...old, Options: ['', '不同文字'] }), false)
+  const bank = createLocalBank(2, 3, [old, { ID: 9, Content: reading.title, children: [{ ...old, ID: 10 }] }])
+  const target = () => ({ request: bank, token: 'test', courseId: 2, folderId: 3 })
+  const group = { ...reading, children: [current] }
+  assert.equal(await addQuestionToExam(current, target()), 'updated')
+  assert.equal(await addQuestionToExam(group, target()), 'updated')
+  const [saved, material] = await loadExistingQuestions(target())
+  assert.deepEqual(JSON.parse(saved.Options), current.options)
+  assert.deepEqual(JSON.parse(material.children[0].Options), current.options)
+  assert.equal(await addQuestionToExam(current, target()), 'duplicate')
+  assert.equal(await addQuestionToExam(group, target()), 'duplicate')
+})
+
 test('组合题逐个比较子题，写入失败重试时保留已成功的父题和子题', async () => {
   assert.equal(hasAnswer(reading), true)
   assert.equal(needsUpload(reading), true)

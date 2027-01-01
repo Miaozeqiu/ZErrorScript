@@ -23,6 +23,8 @@ export function exportQuestion(question, personal = false) {
     type, typeName: questionTypes[type] || '题目', title: String(question.title ?? ''),
     options: (question.options || []).map(String), answers: questionAnswers(question),
     personal: !!personal, children: (question.children || []).map(child => exportQuestion(child, personal)),
+    ...(question.imageUrls?.length ? { imageUrls: [...question.imageUrls] } : {}),
+    ...(question.imageSizes ? { imageSizes: [...question.imageSizes] } : {}),
   }
 }
 

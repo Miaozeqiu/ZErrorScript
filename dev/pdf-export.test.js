@@ -7,8 +7,14 @@ import { exportQuestion } from '../src/utils/question-format.js'
 function recordPages(t, fail = false) {
   const pages = []
   let lines = []
+  let drawings = []
   const ctx = {
     scale() {}, fillRect() {},
+    drawImage(image, x, y, width, height) {
+      assert.ok(x >= 44 && x + width <= 595 - 44)
+      assert.ok(y >= 80 && y + height <= 776)
+      drawings.push({ image, x, y, width, height })
+    },
     measureText(text) { return { width: [...text].length * 12 } },
     fillText(text, x, y) {
       if (this.textAlign !== 'right') assert.ok(x + this.measureText(text).width <= 595 - 44)
@@ -22,8 +28,9 @@ function recordPages(t, fail = false) {
       assert.equal(type, 'image/jpeg')
       assert.deepEqual([this.width, this.height], [1488, 2105])
       const data = Uint8Array.of(255, 216, 0, 10, 233, pages.length, 255, 217)
-      pages.push({ lines, data })
+      pages.push({ lines, data, drawings })
       lines = []
+      drawings = []
       queueMicrotask(() => callback(fail ? null : new Blob([data], { type })))
     },
   }
@@ -113,4 +120,57 @@ test('空题集与 JPEG 编码失败时终止导出并释放画布', async t => 
   await assert.rejects(createPdf([]), /没有可导出/)
   recordPages(t, true)
   await assert.rejects(createPdf([exportQuestion({ title: '题目' })]), /无法生成 PDF 页面/)
+})
+
+test('PDF 图文混排保留公式和小题，连续大图按原比例整张分页，缺图保留链接', async t => {
+  const pages = recordPages(t)
+  const original = globalThis.Image
+  t.after(() => { if (original) globalThis.Image = original; else delete globalThis.Image })
+  globalThis.Image = class {
+    naturalWidth = 100
+    naturalHeight = 100
+    set src(value) {
+      assert.ok(value.startsWith('data:image/'))
+      queueMicrotask(() => this.onload())
+    }
+  }
+  const tall = 'https://img.invalid/tall', short = 'https://img.invalid/short', missing = 'https://img.invalid/missing'
+  const question = exportQuestion({ title: '已知 ' + short + ' 求解', type: 'reading', imageUrls: [short], children: [{
+    title: [tall, tall, tall].join(' '), options: [tall, missing], answer: tall, imageUrls: [tall, missing],
+  }] })
+  const data = 'data:image/png;base64,AA=='
+  await createPdf([question], new Map([[tall, { data, width: 500, height: 1000 }], [short, { data, width: 100, height: 20 }]]))
+  const drawings = pages.flatMap(p => p.drawings)
+  assert.equal(drawings.length, 6)
+  assert.equal(drawings[0].width, 75)
+  assert.ok(drawings.slice(1).every(d => d.height === 2 * d.width && d.height === 410))
+  assert.equal(pages.filter(p => p.drawings.some(d => d.height === 410)).length, 5)
+  const content = pages.flatMap(p => p.lines.slice(2).map(line => line.text)).join('')
+  assert.ok(content.includes(missing) && !content.includes(tall) && !content.includes(short))
+})
+
+test('PDF 按正文尺寸在同一行绘制两张高清公式，前后文字保持原有顺序', async t => {
+  const pages = recordPages(t)
+  const original = globalThis.Image
+  t.after(() => { if (original) globalThis.Image = original; else delete globalThis.Image })
+  globalThis.Image = class {
+    naturalWidth = 308
+    naturalHeight = 96
+    set src(value) { queueMicrotask(() => this.onload()) }
+  }
+  const first = 'https://site.invalid/first', second = 'https://site.invalid/second'
+  const q = exportQuestion({
+    title: '若 ' + first + ' 且 ' + second + ' ，求 x。', answer: '3', type: 'calculation',
+    imageUrls: [first, second], imageSizes: [{ width: 77 }, { height: 24 }],
+  })
+  const pictures = new Map(q.imageUrls.map(url => [url, { data: 'data:image/png;base64,AA==', width: 308, height: 96 }]))
+  await createPdf([q], pictures)
+  const { drawings, lines } = pages[0]
+  assert.deepEqual(drawings.map(d => [d.width, d.height]), [[57.75, 18], [57.75, 18]])
+  const [before, middle, after] = lines.slice(3, 6)
+  assert.equal(before.y, middle.y)
+  assert.equal(middle.y, after.y)
+  assert.equal(drawings[0].y, drawings[1].y)
+  assert.ok(before.x < drawings[0].x && drawings[0].x < middle.x && middle.x < drawings[1].x && drawings[1].x < after.x)
+  assert.match([before.text, middle.text, after.text].join(''), /若\s*且\s*，求 x。/)
 })

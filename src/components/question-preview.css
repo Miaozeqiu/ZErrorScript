@@ -1,3 +1,7 @@
+#zerror-window-root .ze-preview {
+  /* 把页首留白放进标题栏，第一帧就贴住导航，滚动时不改变题号位置。 */
+  margin-top: calc(-1 * var(--ze-view-padding));
+}
 #zerror-window-root .ze-preview-bar {
   position: sticky;
   top: 0;
@@ -6,8 +10,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 1px 8px 4px;
-  margin: -6px 0 -5px;
+  padding: calc(var(--ze-view-padding) + 1px) 1px 4px 4px;
   gap: 6px;
   font-size: 16px;
 }
@@ -17,6 +20,7 @@
   inset: 0 calc(-1 * var(--ze-gutter));
   z-index: -1;
   background: var(--ze-panel);
+  box-shadow: 0 4px 6px -2px var(--ze-panel);
   pointer-events: none;
 }
 #zerror-window-root .ze-preview-count {
@@ -76,7 +80,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin-top: 9px;
+  margin-top: 8px;
 }
 #zerror-window-root .ze-cap.ze-preview-item {
   --ze-cap: url('../assets/panel/ivory.png');
@@ -152,3 +156,142 @@
 #zerror-window-root .ze-preview-answer > div { min-width: 0; display: grid; gap: 5px; }
 #zerror-window-root .ze-preview-answer small { display: inline-block; margin-right: 6px; font-size: 12px; }
 #zerror-window-root .ze-preview-answer strong { color: var(--ze-moss); font-size: 15px; }
+#zerror-window-root .ze-preview-options > div > span { min-width: 0; }
+#zerror-window-root .ze-preview-answer > div { grid-template-columns: minmax(0,1fr); }
+#zerror-window-root .ze-preview-question .ze-image-preview {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  margin-block: 3px;
+  border-radius: 5px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #fff;
+  box-shadow: 0 1px 3px #70422d21;
+}
+#zerror-window-root .ze-preview-question .ze-image-preview.is-inline {
+  margin-block: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  mix-blend-mode: multiply;
+}
+#zerror-window-root .ze-image-preview img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 210px;
+  object-fit: contain;
+}
+#zerror-window-root .ze-image-loading,
+#zerror-window-root .ze-preview-question .ze-image-retry {
+  color: var(--ze-pencil);
+  font-size: 12px;
+}
+#zerror-window-root .ze-preview-question .ze-image-retry {
+  color: var(--ze-blue);
+  text-decoration: underline;
+}
+
+/* 看图时将控件留在图外，缩放或平移不会移动按钮。 */
+#zerror-window-root dialog.ze-image-viewer {
+  --ze-viewer-gap: clamp(10px, 2.5vmin, 24px);
+  --ze-viewer-key: 40px;
+  --ze-viewer-surface: #372c26;
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: calc(var(--ze-viewer-gap) + var(--ze-viewer-key) + 8px) var(--ze-viewer-gap)
+    calc(var(--ze-viewer-gap) + var(--ze-viewer-key) + 18px);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+#zerror-window-root .ze-image-viewer::backdrop {
+  background: #1e1916c7;
+  backdrop-filter: blur(4px);
+}
+#zerror-window-root .ze-viewer-stage {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  border-radius: 14px;
+}
+#zerror-window-root .ze-viewer-stage img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: white;
+  border-radius: 12px;
+  cursor: zoom-in;
+  touch-action: none;
+  -webkit-user-drag: none;
+}
+#zerror-window-root .ze-viewer-stage img.is-zoomed { cursor: grab; }
+#zerror-window-root .ze-viewer-stage img.is-zoomed:active { cursor: grabbing; }
+
+#zerror-window-root .ze-image-viewer :is(.ze-viewer-close, .ze-viewer-tools) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background: var(--ze-viewer-surface);
+  color: var(--ze-paper);
+  box-shadow: inset 0 1px 1px #ffe7b34a, 0 2px #201911, 0 5px 16px #100b064d;
+}
+#zerror-window-root .ze-image-viewer .ze-viewer-close {
+  top: var(--ze-viewer-gap);
+  right: var(--ze-viewer-gap);
+  justify-content: center;
+  border-radius: 50%;
+}
+#zerror-window-root .ze-image-viewer .ze-viewer-tools {
+  bottom: var(--ze-viewer-gap);
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
+  padding: 3px;
+  border-radius: 24px;
+}
+#zerror-window-root .ze-image-viewer button {
+  display: grid;
+  place-items: center;
+  width: var(--ze-viewer-key);
+  height: var(--ze-viewer-key);
+  border-radius: 50%;
+  transition: background-color 120ms ease, transform 120ms ease-out;
+}
+#zerror-window-root .ze-viewer-tools .ze-viewer-ratio {
+  width: 66px;
+  color: var(--ze-apply);
+  border-radius: 15px;
+  font: 900 16px/1 var(--ze-font);
+  font-variant-numeric: tabular-nums;
+}
+#zerror-window-root .ze-image-viewer button:disabled { opacity: .42; }
+#zerror-window-root .ze-image-viewer button:focus-visible { background-color: #73523a; }
+@media (hover: hover) and (pointer: fine) {
+  #zerror-window-root .ze-image-viewer button:enabled:hover { background-color: #594439; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #zerror-window-root .ze-image-viewer button:enabled:active { transform: scale(.95); }
+}
+@media (max-height: 425px) {
+  #zerror-window-root dialog.ze-image-viewer {
+    --ze-viewer-key: 34px;
+    --ze-viewer-gap: 6px;
+  }
+}

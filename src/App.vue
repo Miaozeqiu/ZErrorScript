@@ -12,7 +12,7 @@
         v-if="listCount" :questions="questionList.items" :statuses="previewStatuses"
         :counts="readyForUpload ? counts : null"
       />
-      <ExportBar v-else-if="questionList.hasSource || questionList.undo" :list="questionList" :disabled="busy" />
+      <ExportBar v-else-if="questionList.pageCount || questionList.undo" :list="questionList" :disabled="busy" />
       <div v-else-if="isParsing || parseQueued" class="ze-hint" role="status">正在读取题目…</div>
       <div v-else-if="!parseError" class="ze-hint">打开作业或测验详情页后，可以在这里添加题目</div>
     </template>
@@ -70,6 +70,8 @@
         </button>
       </template>
     </template>
+
+    <ImageViewer v-if="viewer" :src="viewer" @close="viewer = ''" />
 
     <template v-if="activeTab === 'upload' && listCount" #actions>
       <ExportBar :list="questionList" :disabled="busy" />
@@ -137,6 +139,9 @@
               <button type="button" @click="coursesError ? fetchCourses() : fetchFolders(selectedCourseId)">重试</button>
             </div>
           </div>
+          <div v-if="localImageCount" class="ze-hint" role="status">
+            {{ localImageCount }} 题含临时图片，上传时会跳过
+          </div>
           <label v-if="readyForUpload && !uploadResult && hasUnanswered" class="ze-cap ze-option-row">
             <span>包含无答案题目</span>
             <span class="ze-switch">
@@ -191,13 +196,16 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, shallowRef, toRef, watch } from 'vue'
 import PanelIcon from './components/PanelIcon.js'
 import Sidebar from './components/Sidebar.vue'
 import CampusLibrary from './components/CampusLibrary.vue'
 import QuestionPreview from './components/QuestionPreview.vue'
+import ImageViewer from './components/ImageViewer.vue'
 import ExportBar from './components/ExportBar.vue'
 import { useQuestionList } from './components/useQuestionList.js'
+import { useQuestionImages } from './components/useQuestionImages.js'
+import { hasLocalImage } from './utils/question-images.js'
 import ChoiceField from './components/ChoiceField.vue'
 import UploadDialog from './components/UploadDialog.vue'
 import { clearQuestionUI, setQuestionState } from './parsers/ui.js'
@@ -668,7 +676,7 @@ function openUpload() {
   if (saving.value || !questionList.sync() || !listCount.value) return
   reviewUpload.value = false
   uploadOpen.value = true
-  if (!questionList.hasSource && canUpload.value) scheduleParse(0)
+  if (!questionList.pageCount && canUpload.value) scheduleParse(0)
 }
 
 async function goToUpload() {
@@ -720,6 +728,10 @@ const uploadResult = ref(null)
 const uploadAllQuestions = ref(false)
 const lastParserResult = shallowRef(null)
 const questionList = useQuestionList(lastParserResult, saving)
+provide('questionImages', useQuestionImages(toRef(questionList, 'items'), toRef(questionList, 'undo')))
+const viewer = ref('')
+provide('showQuestionImage', src => { viewer.value = src })
+watch(activeTab, () => { viewer.value = '' })
 const listCount = computed(() => questionList.items.length)
 const localBank = computed(() => localCatalog?.getBank(selectedCourseId.value, selectedFolderId.value))
 const canUpload = computed(() => !!listCount.value && (localCatalog
@@ -735,7 +747,8 @@ const destinationName = computed(() => {
 })
 const uploadStates = shallowReactive(new Map())
 let activeContext
-const hasUnanswered = computed(() => questionList.uploadItems.some(question => !hasAnswer(question)))
+const localImageCount = computed(() => questionList.uploadItems.filter(hasLocalImage).length)
+const hasUnanswered = computed(() => questionList.uploadItems.some(q => !hasLocalImage(q) && !hasAnswer(q)))
 const addQuestionFn = computed(() => lastParserResult.value?.addQuestionToExam)
 
 // 题目、统计和上传共用同一份筛选结果，空答案不能覆盖试卷中已有的答案。
@@ -763,6 +776,7 @@ const previewStatuses = computed(() => {
   if (!result || result.previewOnly) return []
   const pending = new Set(pendingUploads.value)
   return questionList.uploadItems.map(question => {
+    if (hasLocalImage(question)) return '仅本地导出'
     const state = uploadStates.get(question)
     if (state) return state
     const existing = result.existing.has(question.title)
@@ -773,6 +787,7 @@ const previewStatuses = computed(() => {
 })
 
 watch(() => questionList.items, () => {
+  if (activeTab.value === 'upload') viewer.value = ''
   uploadResult.value = null
   uploadStates.clear()
   // 别的页面改变清单后，需要重新检查上传数量，不能沿用旧弹窗中的确认。

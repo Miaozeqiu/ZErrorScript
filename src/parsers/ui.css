@@ -43,6 +43,15 @@ button.zerror-question-action {
 
 /* 展开前后为同一控件保留空间，避免右侧操作跟着移动。 */
 button.zerror-question-action[aria-expanded] { min-width: calc(4em + 22px); }
+.zerror-note[data-zerror-question] .zerror-note__image {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 340px);
+  max-height: 220px;
+  vertical-align: middle;
+  object-fit: contain;
+}
 button.zerror-question-action[aria-expanded="true"] {
   --ze-hover: #f6e6bc;
   background: #f2e7c8;

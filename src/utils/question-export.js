@@ -4,12 +4,15 @@ import { createPdf } from './pdf-export.js'
 
 export const formats = { docx: 'Word', xlsx: 'Excel', pdf: 'PDF', txt: 'TXT', json: 'JSON' }
 
+// 同一道题在不同页面上可能使用不同的图片尺寸。
+export const questionKey = question => JSON.stringify(question, (key, value) => key === 'imageSizes' ? undefined : value)
+
 // 按完整内容比对。保留原清单顺序、不同版本的答案、材料小题和个人作答。
 export function appendQuestions(saved, incoming) {
   const result = saved.slice()
-  const seen = new Set(saved.map(q => JSON.stringify(q)))
+  const seen = new Set(saved.map(questionKey))
   for (const question of incoming) {
-    const key = JSON.stringify(question)
+    const key = questionKey(question)
     if (seen.has(key)) continue
     result.push(question)
     seen.add(key)
@@ -32,16 +35,16 @@ function plainText(questions, prefix = '') {
   }).join('\r\n\r\n')
 }
 
-export function makeExport(questions, format) {
+export function makeExport(questions, format, pictures) {
   if (!questions.length) throw new Error('没有可导出的题目')
   switch (format) {
-    case 'docx': return new Blob([createDocx(questions)], {
+    case 'docx': return new Blob([createDocx(questions, pictures)], {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     })
-    case 'xlsx': return new Blob([createXlsx(questions)], {
+    case 'xlsx': return new Blob([createXlsx(questions, pictures)], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     })
-    case 'pdf': return createPdf(questions)
+    case 'pdf': return createPdf(questions, pictures)
     case 'txt': return new Blob(['\uFEFF', plainText(questions)], { type: 'text/plain;charset=utf-8' })
     case 'json': return new Blob([JSON.stringify({ questions }, null, 2)], { type: 'application/json;charset=utf-8' })
     default: throw new Error('不支持的文件格式')

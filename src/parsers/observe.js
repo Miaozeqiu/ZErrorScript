@@ -1,6 +1,9 @@
+import { imageAttributes } from './content.js'
+
 // 只在题目区域变化时安排解析。排除侧栏和插入原题的按钮、解析面板。
 const containers = '.questionLi, .question-item, .typeDiv, .TiMu, .u-questionItem, .subjectDet'
 const ownUI = '#zerror-window-root, [data-zerror-question], #zerror-question-parser-styles, .ze-menu[id^="ze-choice-"]'
+const imageLayout = ['width', 'height', 'data-tex', 'data-latex']
 const has = (node, selector) => node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))
 
 export function observeQuestions(onChange) {
@@ -11,6 +14,7 @@ export function observeQuestions(onChange) {
     for (const record of records) {
       const target = record.target.nodeType === 1 ? record.target : record.target.parentElement
       if (!target || target.closest(ownUI)) continue
+      if (imageLayout.includes(record.attributeName) && target.localName !== 'img') continue
       if (record.type === 'childList') {
         const inside = target.closest(containers)
         for (const node of [...record.addedNodes, ...record.removedNodes]) {
@@ -30,8 +34,11 @@ export function observeQuestions(onChange) {
     if (changed) onChange()
   })
 
-  function frameLoaded(event) {
-    if (event.target.localName === 'iframe') bindDocuments()
+  function contentLoaded({ target }) {
+    if (target.localName === 'iframe') bindDocuments()
+    // 响应式题图的 currentSrc 可能在首次解析后才确定。
+    if (target.localName === 'img' && target.matches('img[srcset], picture > img') &&
+        target.closest(containers) && !target.closest(ownUI)) onChange()
   }
 
   function bindDocuments() {
@@ -51,10 +58,10 @@ export function observeQuestions(onChange) {
     disconnect()
     for (const doc of current) {
       documents.add(doc)
-      doc.addEventListener('load', frameLoaded, true)
+      doc.addEventListener('load', contentLoaded, true)
       observer.observe(doc, {
         childList: true, characterData: true, subtree: true, attributes: true, attributeOldValue: true,
-        attributeFilter: ['hidden', 'aria-hidden', 'class', 'src'],
+        attributeFilter: ['hidden', 'aria-hidden', 'class', ...imageAttributes, ...imageLayout],
       })
     }
     if (shouldRefresh) onChange()
@@ -62,7 +69,7 @@ export function observeQuestions(onChange) {
 
   function disconnect() {
     observer.disconnect()
-    for (const doc of documents) doc.removeEventListener('load', frameLoaded, true)
+    for (const doc of documents) doc.removeEventListener('load', contentLoaded, true)
     documents.clear()
   }
 

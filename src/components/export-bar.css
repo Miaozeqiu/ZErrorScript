@@ -20,7 +20,10 @@
   font-size: 15px;
   letter-spacing: normal;
 }
-#zerror-window-root .ze-export-format { flex: 0 0 78px; }
+#zerror-window-root .ze-export-format {
+  --ze-format-width: 78px;
+  flex: 0 0 var(--ze-format-width);
+}
 #zerror-window-root .ze-export-format .ze-icon {
   position: absolute;
   right: 8px;
@@ -80,6 +83,35 @@
     color: var(--ze-menu-hover);
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (transition-behavior: allow-discrete) and selector(select:open::picker(select)) {
+    #zerror-window-root .ze-export-format .ze-icon {
+      transition: transform 150ms cubic-bezier(.2,.75,.25,1);
+    }
+    /* 菜单左边与按钮对齐，缩放中心对准按钮。退场时保留顶层直到淡出结束。 */
+    #zerror-window-root .ze-export-format select::picker(select) {
+      --ze-folded: translateY(6px) scale(.94);
+      transform-origin: calc(var(--ze-format-width) / 2) bottom;
+      transform: var(--ze-folded);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 130ms ease-out, transform 130ms cubic-bezier(.2,.75,.25,1),
+        display 130ms allow-discrete, overlay 130ms allow-discrete;
+    }
+    #zerror-window-root .ze-export-format select:open::picker(select) {
+      transform: none;
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: 140ms, 180ms, 180ms, 180ms;
+    }
+    @starting-style {
+      #zerror-window-root .ze-export-format select:open::picker(select) {
+        transform: var(--ze-folded);
+        opacity: 0;
+      }
+    }
+  }
+}
 #zerror-window-root .ze-export-merge {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -89,7 +121,8 @@
   font-size: 14px;
   text-wrap: balance;
 }
-#zerror-window-root .ze-export-merge strong {
+#zerror-window-root .ze-export-merge strong,
+#zerror-window-root .ze-page-count strong {
   font: 900 17px/1.2 var(--ze-font);
   color: var(--ze-blue);
 }
@@ -149,7 +182,12 @@
   gap: 14px;
   font-size: 15px;
 }
-#zerror-window-root .ze-list-empty .ze-export-notice { font-size: 15px; }
+#zerror-window-root .ze-list-empty .ze-export-notice,
+#zerror-window-root .ze-list-empty .ze-page-count { font-size: 15px; }
+#zerror-window-root .ze-list-empty .ze-export-use-page + .ze-export-notice {
+  color: var(--ze-pencil);
+  font-size: 13px;
+}
 #zerror-window-root .ze-list-empty .ze-export-choices button,
 #zerror-window-root .ze-list-empty .ze-export-use-page { min-height: 40px; font-size: 15px; }
 #zerror-window-root .ze-list-empty .ze-export-choices { gap: 10px; }

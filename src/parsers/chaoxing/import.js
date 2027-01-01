@@ -1,3 +1,5 @@
+import { hasLocalImage, imageParts } from '../../utils/question-images.js'
+
 const api = 'https://campuses.zerror.cc'
 const pendingReads = new WeakMap()
 const pendingWrites = new WeakMap()
@@ -19,7 +21,26 @@ function findQuestion(records, data) {
   return records?.find(record => record.Content === data.title)
 }
 
+// 旧版可能只保存了图片选项旁的文字。只在题型、选项顺序和原文字全部对应时补图。
+export function canRestoreOptionImages(data, previous) {
+  if (!data.imageUrls?.length || !data.options?.length || previous?.Type !== data.type) return false
+  let saved = previous.Options
+  if (typeof saved === 'string') {
+    try { saved = JSON.parse(saved) } catch { return false }
+  }
+  if (!Array.isArray(saved) || saved.length !== data.options.length) return false
+  let missing = false
+  for (const [index, text] of data.options.entries()) {
+    if (text === saved[index]) continue
+    const parts = imageParts(text, data.imageUrls)
+    if (!parts.some(part => part.src) || parts.map(part => part.text || '').join('').trim() !== saved[index]) return false
+    missing = true
+  }
+  return missing
+}
+
 export function needsUpload(data, previous, includeEmpty = false) {
+  if (hasLocalImage(data)) return false
   if (!previous) return includeEmpty || hasAnswer(data)
   if (data.children?.length) {
     // 筛选以整道材料题为单位，重试时也要补齐尚未写入的空白小题。
@@ -28,6 +49,7 @@ export function needsUpload(data, previous, includeEmpty = false) {
   }
   const answer = answerOf(data)
   if (!answer) return false
+  if (canRestoreOptionImages(data, previous)) return true
 
   // 试卷接口会把纯字母选择题答案转为大写，重新读取后仍应视为同一答案。
   if (['single_choice', 'multiple_choice', 'true_false'].includes(data.type) && /^[a-zA-Z,， ]+$/.test(answer)) {
@@ -99,15 +121,15 @@ async function saveQuestion(data, records, context, parentId) {
   } else if (!group) {
     // 更新接口会覆盖试卷归属，普通题与子题都保留当前试卷编号。
     if (!previous.ID) throw new Error('缺少题目编号')
+    const update = parentId ? { answer: fields.answer } : fields
+    if (parentId && canRestoreOptionImages(data, previous)) update.options = fields.options
     await request(context, `/questions/${previous.ID}`, 'PUT', {
-      ...(parentId ? { answer: fields.answer } : fields),
+      ...update,
       question_bank_id: folderId,
     })
     previous.Answer = fields.answer
-    if (!parentId) {
-      previous.Type = fields.type
-      previous.Options = fields.options
-    }
+    if (!parentId) previous.Type = fields.type
+    if (update.options) previous.Options = update.options
   }
 
   if (group) {
@@ -123,6 +145,8 @@ async function saveQuestion(data, records, context, parentId) {
 
 export async function addQuestionToExam(data, context = {}) {
   const folderId = Number(context.folderId)
+  // 整组一起检查，避免先写入大题才发现小题的图片仅本机可用。
+  if (hasLocalImage(data)) return 'failed'
   // 非数字编号会被 JSON 序列化为 null，更新时将导致题目移出试卷。
   if (!context.token || !context.courseId || !Number.isSafeInteger(folderId) || folderId <= 0 || !current(context)) {
     return 'failed'

@@ -5,8 +5,9 @@
  */
 
 import {
-  extractContentWithImages, normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
+  normalizeQuestionTitle, normalizeOption, normalizeFillBlankAnswer, questionType, loadExistingQuestions, addQuestionToExam,
 } from './common.js';
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 
 // 解析子题目（review 页 .mark_read .mark_item 结构）
@@ -15,6 +16,7 @@ import { clearQuestionUI, renderQuestion } from '../ui.js';
 //       + .mark_judge_name (.marking_dui / .marking_cuo / .marking_bandui)
 const parseSubQuestion = (subEl) => {
   try {
+    const { read, finish } = questionContent()
     let type = 'single_choice';
     let title = '未知子题';
     const options = [];
@@ -24,15 +26,13 @@ const parseSubQuestion = (subEl) => {
       const typeText = markName.querySelector('.colorShallow')?.innerText || '';
       type = questionType(typeText);
 
-      const clone = markName.cloneNode(true);
-      clone.querySelector('.colorShallow')?.remove();
-      title = extractContentWithImages(clone)
+      title = read(markName, '.colorShallow')
         .replace(/^[（(]\d+[）)]\s*/, '')   // 移除 (1) 前缀
         .trim();
     }
 
     subEl.querySelectorAll('ul.mark_letter li').forEach(el => {
-      options.push(normalizeOption(extractContentWithImages(el)));
+      options.push(normalizeOption(read(el)));
     });
 
     // 答案：只有做对时（marking_dui）才用"我的答案"作为正确答案
@@ -42,22 +42,18 @@ const parseSubQuestion = (subEl) => {
       // 先尝试去掉 <i> 标签内容，只取后面的纯文字
       const colorDeepEl = subEl.querySelector('.mark_key .colorDeep');
       if (colorDeepEl) {
-        const cloneEl = colorDeepEl.cloneNode(true);
-        // 移除 <i> 元素（包含"我的答案:"标签）
-        cloneEl.querySelectorAll('i').forEach(el => el.remove());
-        const myAns = cloneEl.innerText.trim();
+        const myAns = read(colorDeepEl, 'i');
         if (myAns) {
           answer = myAns;
         } else {
           // 回退：用完整文本去掉前缀
-          const fullText = colorDeepEl.innerText.replace(/^我的答案[:：]\s*/i, '').trim();
+          const fullText = read(colorDeepEl).replace(/^我的答案[:：]\s*/i, '').trim();
           if (fullText) answer = fullText;
         }
       }
     }
 
-    console.log('[exam_review] 子题:', title, '| 类型:', type, '| 答案:', answer);
-    return { title, type, options, answer };
+    return finish({ title, type, options, answer });
   } catch (e) {
     console.error('解析子题失败:', e);
     return null;
@@ -67,6 +63,7 @@ const parseSubQuestion = (subEl) => {
 // 解析单个题目
 const parseQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     const id = questionEl.id;
 
     // 题目类型推断
@@ -77,33 +74,30 @@ const parseQuestion = (questionEl) => {
     let title = '未知题目';
     const titleEl = questionEl.querySelector('.mark_name .qtContent');
     if (titleEl) {
-      title = extractContentWithImages(titleEl);
+      title = read(titleEl);
     } else {
       const markName = questionEl.querySelector('.mark_name');
       if (markName) {
-        const clone = markName.cloneNode(true);
-        clone.querySelector('.colorShallow')?.remove();
-        title = extractContentWithImages(clone);
+        title = read(markName, '.colorShallow');
       }
     }
     title = normalizeQuestionTitle(title);
 
     // 检测子题目（阅读/听力等大题）
     const subQuestionEls = questionEl.querySelectorAll('.mark_read .mark_item');
-    console.log(`[exam_review] 题目 "${title}" 检测到 ${subQuestionEls.length} 个子题`);
     if (subQuestionEls.length > 0) {
       const children = [];
       subQuestionEls.forEach(subEl => {
         const sub = parseSubQuestion(subEl);
         if (sub) children.push(sub);
       });
-      return { id, title, type, options: [], answer: '未找到答案', children };
+      return finish({ id, title, type, options: [], answer: '未找到答案', children });
     }
 
     // 选项
     const options = [];
     questionEl.querySelectorAll('.mark_letter li').forEach(el => {
-      options.push(normalizeOption(extractContentWithImages(el)));
+      options.push(normalizeOption(read(el)));
     });
 
     // 答案
@@ -111,29 +105,25 @@ const parseQuestion = (questionEl) => {
     const answerEls = questionEl.querySelectorAll('.mark_answer .rightAnswerContent, .mark_fill .rightAnswerContent');
     if (type === 'fill_blank' && answerEls.length > 1) {
       const parts = Array.from(answerEls)
-        .map(el => normalizeFillBlankAnswer(extractContentWithImages(el)))
+        .map(el => normalizeFillBlankAnswer(read(el)))
         .filter(Boolean);
       if (parts.length) answer = parts.join('###');
     }
     const answerEl = answerEls[0];
     if (answer === '未找到答案' && answerEl) {
-      const txt = extractContentWithImages(answerEl);
+      const txt = read(answerEl);
       if (txt) answer = txt;
     }
     if (answer === '未找到答案' && questionEl.querySelector('.marking_dui')) {
       const myAnswerEl = questionEl.querySelector('.myAnswer .answerCon');
-      if (myAnswerEl) answer = extractContentWithImages(myAnswerEl);
+      if (myAnswerEl) answer = read(myAnswerEl);
     }
 
     if (type === 'fill_blank' && answer !== '未找到答案') {
       answer = normalizeFillBlankAnswer(answer);
     }
 
-    if (answer === '未找到答案') {
-      console.warn('【未找到答案】题目', title);
-    }
-
-    return { id, title, type, options, answer };
+    return finish({ id, title, type, options, answer });
   } catch (error) {
     console.error('解析题目失败:', error);
     return null;

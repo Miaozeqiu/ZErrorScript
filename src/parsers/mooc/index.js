@@ -3,6 +3,7 @@
  * 用于解析题目内容、选项和答案
  */
 
+import { questionContent } from '../content.js'
 import { clearQuestionUI, renderQuestion } from '../ui.js';
 import { loadExistingQuestions, addQuestionToExam } from '../chaoxing/import.js';
 
@@ -22,6 +23,7 @@ const normalizeFillBlankAnswer = (value) => {
 // 解析单个题目
 const parseMoocQuestion = (questionEl) => {
   try {
+    const { read, finish } = questionContent()
     // 尝试获取 ID
     // 很多时候没有直接的 ID，可以用随机 ID 或其他属性
     let id = questionEl.id || questionEl.getAttribute('data-id') || ('mooc_' + Math.random().toString(36).substr(2, 9));
@@ -29,7 +31,7 @@ const parseMoocQuestion = (questionEl) => {
     // 题干
     // 通常在 .j-richTxt 中
     const titleEl = questionEl.querySelector('.j-title .j-richTxt');
-    let title = titleEl ? titleEl.innerText.trim() : '未知题目';
+    let title = titleEl ? read(titleEl) : '未知题目';
     
     // 移除题干中可能的序号（虽然 MOOC 的序号在 .position div 中，不在 richTxt 中，但以防万一）
     title = title.replace(/^\d+[\.、\s]*/, '');
@@ -62,7 +64,7 @@ const parseMoocQuestion = (questionEl) => {
         letter = String.fromCharCode(65 + index);
       }
       
-      let optText = cntEl ? cntEl.innerText.trim() : '';
+      const optText = read(cntEl);
       options.push(optText);
       optionMap[letter] = optText;
     });
@@ -75,26 +77,13 @@ const parseMoocQuestion = (questionEl) => {
       // 获取正确答案文本，通常在 .tt2 中
       const answerSpan = analysisEl.querySelector('.tt2');
       if (answerSpan) {
-        let ansRaw = answerSpan.innerText.trim(); // "B" 或 "A、C" 或 "A,C"
+        const ansRaw = read(answerSpan); // "B" 或 "A、C" 或 "A,C"
         
-        if (type === 'single_choice' || type === 'multiple_choice' || type === 'true_false') {
-          // 将字母映射回文本
-          // 处理可能的分隔符
-          const letters = ansRaw.split(/[\s,、]+/).filter(Boolean);
-          const ansTexts = letters.map(l => optionMap[l] || l).filter(Boolean);
-          
-          if (ansTexts.length > 0) {
-            answer = ansTexts.join('###'); // 使用 ### 连接多选答案，或者保持原样？
-            // xxtParser 似乎没有显式处理多选连接符，通常是一个字符串
-            // 但为了兼容，如果多个答案，最好用某种方式连接
-            // 这里为了与 xxtParser 保持一致，如果 xxt 是直接取 innerText，那可能是 "A" 或 "内容"
-            // 既然我们要上传到题库，题库通常存的是文本内容
-            if (ansTexts.length === 1) {
-              answer = ansTexts[0];
-            } else {
-              answer = ansTexts.join('###');
-            }
-          }
+        if (['single_choice', 'multiple_choice', 'true_false'].includes(type) && /^[A-Z,，、\s]+$/.test(ansRaw)) {
+          // 只有字母答案才映射选项，图文答案和图片网址中的逗号原样保留。
+          const letters = ansRaw.match(/[A-Z]/g) || []
+          answer = letters.every(key => optionMap[key])
+            ? letters.map(key => optionMap[key]).join('###') : ansRaw
         } else if (type === 'fill_blank') {
           // 填空题答案可能直接就是文本
           answer = normalizeFillBlankAnswer(ansRaw);
@@ -104,18 +93,7 @@ const parseMoocQuestion = (questionEl) => {
       }
     }
 
-    // 再次确认答案是否有效
-    if (answer === '未找到答案') {
-      console.warn('【未找到答案】题目', title);
-    }
-
-    return {
-      id,
-      title,
-      type,
-      options,
-      answer
-    };
+    return finish({ id, title, type, options, answer });
   } catch (error) {
     console.error('解析题目失败:', error);
     return null;

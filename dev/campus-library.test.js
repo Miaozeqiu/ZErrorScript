@@ -317,3 +317,28 @@ test('跨标签切换账号立即隐藏旧题库，迟到的试卷与校园响�
   await until(() => by('.ze-preview-title')?.textContent === '原来的清单题目')
   assert.match(by('.ze-export').textContent, /1\s*题/)
 })
+
+test('浏览校园试卷可直接查看题干、选项和小题答案中的平台图片，保留签名参数，不改动清单', async t => {
+  const { by, all, until, routes } = await setup(t, 'verified')
+  const material = 'https://p.ananas.chaoxing.com/star3/origin/q?key=x%2By&size=2'
+  const option = 'https://mooc1.chaoxing.com/work/fig.jpg?v=3'
+  const answer = 'https://mooc1.chaoxing.com/ananas/latex/p/1?formula=2%2B3'
+  routes.set('/folders/21/questions', [{
+    ...reading, Content: '看图 ' + material,
+    children: [
+      { ...reading.children[0], Options: JSON.stringify([option, '参考 https://example.invalid/p.png']) },
+      { ...reading.children[1], Answer: answer + '###4' },
+    ],
+  }])
+  await until(() => by('.ze-library-course'))
+  by('.ze-library-course').click()
+  await until(() => by('.ze-library-paper'))
+  by('.ze-library-paper').click()
+  await until(() => by('.ze-library .ze-preview-item'))
+  const content = by('.ze-library .ze-preview-item')
+  const images = all('.ze-library .ze-image-preview img')
+  assert.deepEqual(images.map(img => img.src), [material, option, answer])
+  assert.ok(content.textContent.includes('https://example.invalid/p.png'))
+  assert.ok(!content.textContent.includes('chaoxing.com'))
+  assert.equal(by('.ze-image-loading'), null)
+})

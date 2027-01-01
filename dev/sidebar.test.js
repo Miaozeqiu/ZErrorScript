@@ -165,24 +165,39 @@ const papers = {
   大学英语: ['词汇练习', '阅读测验'],
 }
 
-async function checkQuestionSlider(window) {
+function setupQuestionSlider(window) {
   const { document } = window
   const slider = document.querySelector('.ze-preview-count [role="slider"]')
   assert.ok(slider)
   const checkNumber = expected => assertQuestionNumber(document, 4, expected)
   const cards = [...document.querySelectorAll('.ze-preview-item')]
   const view = document.querySelector('.ze-view')
-  // 模拟第四题在侧栏可视区域下方，确认拖动时只预览，松手才滚动。
+  // 第二题初始已完整可见，第三、四题在下方。模拟浏览器在内容末尾限制滚动距离。
+  const bar = document.querySelector('.ze-preview-bar')
+  Object.defineProperty(bar, 'offsetHeight', { value: 40 })
+  bar.getBoundingClientRect = () => new window.DOMRect(0, 100, 260, 40)
+  view.getBoundingClientRect = () => new window.DOMRect(0, 100, 260, 420)
   cards.forEach((card, index) => {
-    card.getBoundingClientRect = () => new window.DOMRect(0, 110 + 200 * index - view.scrollTop, 260, 100)
+    card.getBoundingClientRect = () => new window.DOMRect(0, 210 + 200 * index - view.scrollTop, 260, 100)
   })
+  let top = 0, scrollWrites = 0
   Object.defineProperties(view, {
-    clientHeight: { configurable: true, value: 600 },
+    clientHeight: { configurable: true, value: 420 },
     scrollHeight: { configurable: true, value: 840 },
+    scrollTop: {
+      configurable: true,
+      get: () => top,
+      set(value) {
+        top = Math.min(view.scrollHeight - view.clientHeight, Math.max(0, value))
+        scrollWrites++
+      },
+    },
   })
   // jsdom 没有指针捕获。移出题数区域后，事件仍由捕获它的元素接收。
   let captured
   slider.setPointerCapture = id => { captured = id }
+  slider.hasPointerCapture = id => captured === id
+  slider.releasePointerCapture = () => { captured = undefined }
   async function pointer(type, clientX) {
     const event = new window.MouseEvent(type, {
       bubbles: true, cancelable: true, clientX, clientY: 50,
@@ -201,15 +216,30 @@ async function checkQuestionSlider(window) {
     checkNumber(expected)
   }
 
+  return { slider, view, cards, bar, pointer, press, checkNumber, writes: () => scrollWrites, capture: () => captured }
+}
+
+async function checkQuestionSlider(window) {
+  const { document } = window
+  const { slider, view, cards, bar, pointer, press, checkNumber, writes, capture } = setupQuestionSlider(window)
   checkNumber(1)
   await pointer('pointerdown', 120)
   await pointer('pointerup', 121)
   assert.equal(document.querySelector('.ze-preview-item.is-target'), null)
+  assert.equal(writes(), 0)
   await pointer('pointerdown', 120)
+  await pointer('pointermove', 145)
+  checkNumber(2)
+  assert.equal(cards[1].getBoundingClientRect().top, bar.getBoundingClientRect().bottom + 8)
+  assert.equal(document.querySelector('.ze-preview-item.is-target'), cards[1])
+  await pointer('pointermove', 146)
+  assert.equal(writes(), 1)
   await pointer('pointermove', 210)
   checkNumber(4)
-  assert.equal(view.scrollTop, 0)
+  assert.equal(view.scrollTop, 420)
+  assert.equal(document.querySelector('.ze-preview-item.is-target'), cards[3])
   await pointer('pointerup', 210)
+  assert.equal(writes(), 2)
   assert.equal(document.querySelector('.ze-preview-item.is-target'), cards[3])
   const afterJump = view.scrollTop
   assert.ok(afterJump > 0)
@@ -217,6 +247,7 @@ async function checkQuestionSlider(window) {
   await pointer('pointerdown', 210)
   await pointer('pointermove', 120)
   checkNumber(1)
+  assert.equal(view.scrollTop, 0)
   await pointer('pointercancel', 120)
   checkNumber(4)
   assert.equal(view.scrollTop, afterJump)
@@ -226,13 +257,110 @@ async function checkQuestionSlider(window) {
   await press('ArrowRight', 2)
   await press('End', 4)
   await press('ArrowLeft', 3)
-  for (const [offset, current] of [[200, 2], [240, 4], [0, 1]]) {
+  view.dispatchEvent(new window.Event('scroll'))
+  await delay(0)
+  checkNumber(3)
+  for (const [offset, current] of [[200, 2], [420, 4], [0, 1], [191, 2]]) {
     view.scrollTop = offset
     view.dispatchEvent(new window.Event('scroll'))
     await delay(0)
     checkNumber(current)
   }
+  // 取消时还原手动滚动到的具体位置，松手及后续滚动事件不能再次跳转。
+  await pointer('pointerdown', 120)
+  await pointer('pointermove', 210)
+  checkNumber(4)
+  await press('Escape', 2)
+  assert.equal(capture(), undefined)
+  await pointer('pointerup', 210)
+  view.dispatchEvent(new window.Event('scroll'))
+  await delay(0)
+  checkNumber(2)
+  assert.equal(view.scrollTop, 191)
+  assert.equal(document.querySelector('.ze-preview-item.is-target'), null)
+  await pointer('pointerdown', 120)
+  await pointer('pointerup', 95)
+  checkNumber(1)
+  assert.equal(view.scrollTop, 0)
+  delete view.scrollTop
+  delete view.getBoundingClientRect
 }
+
+test('题号定位逐帧跟随，反向拖动、手动滚动、取消和切页都不会被旧动画拉回', async t => {
+  const { window } = new JSDOM(homework, {
+    url: 'https://mooc1.chaoxing.com/work/view?courseId=1&workId=2',
+    runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  let dispose
+  t.after(() => { dispose?.(); window.close() })
+  window.__zerrorOnDispose = fn => { dispose = fn }
+  const preference = { matches: false }
+  window.matchMedia = query => query.includes('reduced-motion') ? preference : {
+    matches: false, addEventListener() {}, removeEventListener() {},
+  }
+  window.eval(code)
+  await addFirstBatch(document, 4)
+  const { view, cards, bar, pointer, press, checkNumber } = setupQuestionSlider(window)
+  // 用同一时钟推进动画，检查松手后的中间帧不会把所选题号改成途经的题号。
+  let time = 0, serial = 0
+  const frames = new Map()
+  window.performance.now = () => time
+  window.requestAnimationFrame = cb => { frames.set(++serial, cb); return serial }
+  window.cancelAnimationFrame = id => frames.delete(id)
+  function frame(elapsed) {
+    assert.equal(frames.size, 1)
+    const [[id, cb]] = frames
+    frames.delete(id)
+    cb(time += elapsed)
+    view.dispatchEvent(new window.Event('scroll'))
+    return view.scrollTop
+  }
+  await pointer('pointerdown', 120)
+  await pointer('pointermove', 145)
+  await pointer('pointermove', 210)
+  checkNumber(4)
+  const middle = frame(60)
+  assert.ok(middle > 0 && middle < 420)
+  await pointer('pointermove', 145)
+  checkNumber(2)
+  assert.equal(view.scrollTop, middle)
+  await pointer('pointerup', 145)
+  const reverse = frame(30)
+  assert.ok(reverse < middle && reverse > 262)
+  checkNumber(2)
+  frame(180)
+  assert.equal(frames.size, 0)
+  assert.equal(cards[1].getBoundingClientRect().top, bar.getBoundingClientRect().bottom + 8)
+  checkNumber(2)
+
+  await pointer('pointerdown', 120)
+  await pointer('pointermove', 210)
+  assert.ok(frame(40) > 262)
+  await press('Escape', 2)
+  assert.equal(frames.size, 0)
+  assert.equal(view.scrollTop, 262)
+  await press('End', 4)
+  frame(40)
+  checkNumber(4)
+  view.scrollTop = 0
+  view.dispatchEvent(new window.Event('scroll'))
+  await delay(0)
+  assert.equal(frames.size, 0)
+  checkNumber(1)
+
+  preference.matches = true
+  await press('End', 4)
+  assert.equal(view.scrollTop, 420)
+  assert.equal(frames.size, 0)
+  preference.matches = false
+  await press('Home', 1)
+  assert.ok(frame(30) > 0)
+  document.querySelector('.ze-nav button[aria-label="校园题库"]').click()
+  await waitFor(document, () => !document.querySelector('.ze-preview'))
+  assert.equal(frames.size, 0)
+  assert.equal(view.scrollTop, 0)
+})
 
 function assertUploadClosed(document) {
   assert.equal(document.querySelector('.ze-upload-dialog, .ze-destination, .ze-field, .ze-option-row, .ze-amber, .ze-menu'), null)
@@ -609,6 +737,9 @@ test('dev:local 预览和全卷重复时均可导出，单题及批量保存后�
   by('[aria-label="展开侧边栏"]').click()
   await until(() => by('.ze-sidebar').dataset.state === 'expanded')
   assert.equal(by('.ze-avatar').src, launcherAvatar)
+  assert.equal(by('.ze-title').textContent, 'ZE Script')
+  assert.equal(by('.ze-sidebar').getAttribute('aria-label'), 'ZE Script')
+  assert.equal(by('.ze-nav').getAttribute('aria-label'), 'ZE Script 导航')
   await addFirstBatch(document, 4, blocked)
   assert.match(items()[3].querySelector('.ze-preview-answer').textContent, /暂无答案/)
   fourth.querySelector('.rightAnswerContent').textContent = '错'
@@ -825,18 +956,34 @@ test('dev:local 确认后才显示题卡，清空、忽略、替换、追加和�
   const titles = () => [...document.querySelectorAll('.ze-preview-item .ze-preview-title')].map(el => el.textContent)
   const checkOutput = n => {
     assertPreviewLayout(document, n)
+    assert.equal(by('.ze-page-count, .ze-export-use-page'), null)
     assert.equal(by('.ze-export').textContent.match(/(\d+)\s*题/)?.[1], String(n))
     assert.ok(by('.ze-upload-open'))
     assert.equal(by('.ze-export-save'), null)
     assert.doesNotMatch(by('.ze-export-area').textContent, /暂存/)
   }
   const prompt = () => by('.ze-export-merge')
+  function checkPageImport() {
+    const count = document.querySelectorAll('main .questionLi').length
+    assert.equal(by('.ze-page-count')?.textContent.replace(/\s/g, ''), `本页共${count}题`)
+    const button = by('.ze-export-use-page')
+    assert.equal(button?.disabled, false)
+    assert.match(button.textContent, /导入本页/)
+  }
+  async function importPage(expected) {
+    by('.ze-export-use-page').click()
+    await until(() => by('.ze-export')?.disabled === false)
+    checkOutput(expected.length)
+    assert.deepEqual(titles(), expected)
+    assert.equal(by('.ze-export-notice, .ze-export-merge'), null)
+  }
   async function clearOutput() {
     const clear = by('.ze-export-clear')
     assert.match(clear.textContent, /清空/)
     assert.equal(clear.disabled, false)
     clear.click()
-    await until(() => by('.ze-export-use-page') && by('.ze-export-notice button'))
+    await until(() => !by('.ze-export') && by('.ze-export-notice button'))
+    checkPageImport()
     assert.equal(prompt(), null)
     assertEmptyList(document)
     assert.deepEqual(titles(), [])
@@ -859,6 +1006,7 @@ test('dev:local 确认后才显示题卡，清空、忽略、替换、追加和�
   assertEmptyList(document)
   by('.ze-export-ignore').click()
   await until(() => !prompt() && by('.ze-export-use-page'))
+  checkPageImport()
   assertEmptyList(document)
   assert.deepEqual(changes, [])
   by('.ze-export-use-page').click()
@@ -866,6 +1014,12 @@ test('dev:local 确认后才显示题卡，清空、忽略、替换、追加和�
   checkOutput(4)
   assert.equal(prompt(), null)
   const original = titles()
+
+  // 清单恰好是本页 4 题，撤销倒计时内也可以直接重新导入。
+  await clearOutput()
+  await importPage(original)
+  await clearOutput()
+  await undoClear(4, false)
 
   by('main').outerHTML = pageTwo
   await waitForNewQuestions(document, 1, blocked)
@@ -946,23 +1100,46 @@ test('dev:local 确认后才显示题卡，清空、忽略、替换、追加和�
     '2的平方是多少？', '以下哪些数是偶数？', '圆周率保留两位小数', '正方形有四条边。', '一周有几天？',
   ])
   assert.deepEqual(questions[4].answers, ['7'])
-  // 清空后同一页重绘不恢复旧题，不重复弹出提示。主动加入后只导出这两道题。
+  // 原清单有 5 题。清空后立即导入只写入当前页的 2 题，撤销提示随即消失。
   await until(() => !by('.ze-export').disabled)
+  const currentTitles = [original[0], '三加四等于多少？']
   await clearOutput()
+  await importPage(currentTitles)
+  assert.deepEqual(JSON.parse(storage.get(listKey)).items.map(q => q.title), currentTitles)
+
+  // 仅接管此次撤销倒计时，不延长测试或改变解析的防抖时序。
+  let expireUndo
+  const schedule = window.setTimeout
+  const timer = t.mock.method(window, 'setTimeout', (fn, ms, ...args) => {
+    if (ms === 6000) expireUndo = fn
+    else return schedule(fn, ms, ...args)
+  })
+  await clearOutput()
+  timer.mock.restore()
+  expireUndo()
+  await until(() => !by('.ze-export-notice') && by('.ze-export-use-page'))
+  checkPageImport()
+  // 清空后同一页重绘不恢复旧题，不重复弹出提示。主动导入后只导出这两道题。
   by('main').outerHTML = pageThree
   await delay(350)
   assertEmptyList(document)
   assert.equal(prompt(), null)
-  by('.ze-export-use-page').click()
-  await until(() => by('.ze-export')?.disabled === false)
-  checkOutput(2)
-  assert.equal(prompt(), null)
+  await importPage(currentTitles)
   downloaded = null
   by('.ze-export').click()
   await until(() => downloaded)
   const pageExport = JSON.parse(await downloaded.text())
   assert.deepEqual(pageExport.questions.map(q => q.title), titles())
   assert.deepEqual(pageExport.questions.map(q => q.title), ['2的平方是多少？', '三加四等于多少？'])
+  // 宿主切换到无题页面时，清空后也不能再次导入上页的题目。
+  by('main').replaceChildren()
+  await until(() => by('.ze-export').disabled)
+  await until(() => !by('.ze-export').disabled)
+  checkOutput(2)
+  by('.ze-export-clear').click()
+  await until(() => by('.ze-export-notice button'))
+  assert.equal(by('.ze-page-count, .ze-export-use-page'), null)
+  await undoClear(2, false)
   assert.deepEqual(changes.filter(([name]) => name !== listKey), [])
   assert.deepEqual(JSON.parse(storage.get(listKey)).items, pageExport.questions)
   assert.deepEqual(writes, [])
@@ -1317,4 +1494,183 @@ test('同源子页面延迟载入后询问是否加入，移除子页面只取�
   assert.doesNotMatch(document.querySelector('.ze-sidebar').textContent, /仅待确认的另一道题/)
   assert.match(document.querySelector('.ze-export').textContent, /1\s*题/)
   dispose()
+})
+
+async function openImageViewer(t) {
+  const { window } = new JSDOM('<div class="question-item"><div class="question-name">读图<img src="plot.png"></div></div>', {
+    url: 'https://mooc1.chaoxing.com/quiz/stu/answerQuestion', runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  const by = selector => document.querySelector(selector)
+  let dispose
+  t.after(() => { dispose?.(); window.close() })
+  window.__zerrorOnDispose = fn => { dispose = fn }
+  window.Image = class { set src(value) { if (value) queueMicrotask(() => this.onerror()) } removeAttribute() {} }
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  window.HTMLDialogElement.prototype.close = function () {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new window.Event('close'))
+  }
+  window.eval(code)
+  await addFirstBatch(document, 1)
+  await waitFor(document, () => by('.ze-image-preview'))
+  by('.ze-image-preview').click()
+  await waitFor(document, () => by('.ze-image-viewer[open]'))
+  // 模拟全图 800 × 400，上下各留 100 像素。窗口中心在 (500, 350)。
+  const stage = by('.ze-viewer-stage'), img = stage.querySelector('img')
+  stage.getBoundingClientRect = () => new window.DOMRect(100, 50, 800, 600)
+  Object.defineProperties(img, { clientWidth: { value: 800 }, clientHeight: { value: 400 } })
+  img.setPointerCapture = () => {}
+  function point(type, clientX, clientY, pointerId = 1) {
+    const event = new window.MouseEvent(type, { clientX, clientY, bubbles: true })
+    Object.assign(event, { pointerId })
+    img.dispatchEvent(event)
+  }
+  function position() {
+    const [, x, y, scale] = img.style.transform.match(/translate3d\(([^%]+)%,\s*([^%]+)%,.*scale\(([^)]+)\)/)
+    return { x: Number(x) * 8, y: Number(y) * 4, scale: Number(scale) }
+  }
+  const ratio = by('.ze-viewer-ratio')
+  const key = key => ratio.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  return { by, point, position, img, ratio, key, window, document }
+}
+
+test('大图放大后定位到点击处，拖动不会误触缩小，点比例恢复全图', async t => {
+  const { by, point, position, img, ratio, document } = await openImageViewer(t)
+  point('click', 700, 250)
+  await delay(0)
+  assert.deepEqual(position(), { x: -400, y: 200, scale: 2 })
+  point('pointerdown', 500, 200)
+  point('pointermove', 580, 180)
+  point('lostpointercapture', 580, 180)
+  point('click', 580, 180)
+  await delay(0)
+  assert.deepEqual(position(), { x: -320, y: 180, scale: 2 })
+  assert.ok(img.classList.contains('is-zoomed'))
+  ratio.click()
+  await delay(0)
+  assert.deepEqual(position(), { x: 0, y: 0, scale: 1 })
+  by('[aria-label="关闭图片"]').click()
+  await waitFor(document, () => !by('.ze-image-viewer'))
+})
+
+test('加减键逐级缩放，按钮与键盘共享比例和边界', async t => {
+  const { by, ratio, key, position } = await openImageViewer(t)
+  const plus = by('.ze-viewer-tools [aria-label="放大"]')
+  const minus = by('.ze-viewer-tools [aria-label="缩小"]')
+  assert.equal(ratio.textContent, '100%')
+  plus.click()
+  await delay(0)
+  assert.equal(ratio.textContent, '125%')
+  assert.equal(key('+'), false)
+  key('ArrowRight')
+  await delay(0)
+  assert.deepEqual(position(), { x: -64, y: 0, scale: 1.5 })
+  for (let i = 0; i < 20; i++) key('=')
+  await delay(0)
+  assert.equal(ratio.textContent, '800%')
+  assert.equal(plus.disabled, true)
+  for (let i = 0; i < 20; i++) minus.click()
+  await delay(0)
+  assert.equal(ratio.textContent, '25%')
+  assert.equal(minus.disabled, true)
+  key('0')
+  await delay(0)
+  assert.equal(ratio.textContent, '100%')
+})
+
+test('滚轮和触控板缩放锚定宽图上的指针，阻止背景滚动', async t => {
+  const { window, position, img, ratio } = await openImageViewer(t)
+  for (const ctrlKey of [false, true]) {
+    ratio.click()
+    const wheel = new window.WheelEvent('wheel', {
+      deltaY: ctrlKey ? -12 : -100, ctrlKey, clientX: 720, clientY: 275, bubbles: true, cancelable: true,
+    })
+    assert.equal(img.dispatchEvent(wheel), false)
+    await delay(0)
+    const { scale, x, y } = position()
+    assert.ok(scale > 1)
+    assert.ok(Math.abs(x + 220 * scale - 220) < 0.01)
+    assert.ok(Math.abs(y - 75 * scale + 75) < 0.01)
+  }
+})
+
+test('双指缩放后松开一指可继续平移，抬手不误触全图', async t => {
+  const { point, position } = await openImageViewer(t)
+  point('pointerdown', 400, 350, 1)
+  point('pointerdown', 600, 350, 2)
+  point('pointermove', 700, 350, 2)
+  point('pointermove', 300, 350, 1)
+  point('pointerup', 700, 350, 2)
+  point('pointermove', 340, 370, 1)
+  point('pointerup', 340, 370, 1)
+  point('click', 340, 370, 1)
+  await delay(0)
+  const { scale, x, y } = position()
+  assert.equal(scale, 2)
+  assert.ok(Math.abs(x - 40) < 0.01)
+  assert.ok(Math.abs(y - 20) < 0.01)
+})
+
+test('dev:local 混合图片清单仅上传网络图题，读取失败时导出保留链接，临时图只在本机使用', async t => {
+  const sample = `<main>
+    <section class="questionLi">
+      <div class="mark_name"><span class="colorShallow">简答题</span>网络图<img src="/image.png?key=1&amp;x=2"></div>
+      <div class="rightAnswerContent">正常答案</div>
+    </section>
+    <section class="questionLi">
+      <div class="mark_name"><span class="colorShallow">简答题</span>本地图<img src="data:image/png;base64,AA=="></div>
+      <div class="rightAnswerContent">临时答案</div>
+    </section>
+  </main>`
+  const { window } = new JSDOM(sample, {
+    url: 'https://mooc1.chaoxing.com/work/view', runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  const by = selector => document.querySelector(selector)
+  const writes = [], blocked = [], loads = []
+  const choices = setupChoices(window, blocked, writes)
+  const checkExport = setupExport(window, blocked, writes)
+  let dispose
+  t.after(() => { dispose?.(); window.close() })
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', { get() { return this.textContent } })
+  Object.assign(window, {
+    unsafeWindow: window, Response,
+    fetch: async url => { blocked.push(url); throw new Error('禁止联网') },
+    __zerrorOnDispose: fn => { dispose = fn },
+    Image: class {
+      naturalWidth = 80
+      naturalHeight = 50
+      removeAttribute() {}
+      set src(value) {
+        loads.push(value)
+        queueMicrotask(() => value.startsWith('data:') ? this.onload() : this.onerror())
+      }
+    },
+  })
+  window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} })
+  window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA=='
+  window.eval(code)
+  await waitForNewQuestions(document, 2, blocked)
+  assert.deepEqual(loads, [])
+  await addFirstBatch(document, 2, blocked)
+  await waitFor(document, () => document.querySelectorAll('.ze-image-preview img').length === 2, blocked)
+  assert.deepEqual(loads, ['https://mooc1.chaoxing.com/image.png?key=1&x=2', 'data:image/png;base64,AA=='])
+  await checkExport()
+  assert.match(by('.ze-export-area [role="alert"]').textContent, /1 张图片未能嵌入，已保留原链接/)
+  await choices.open()
+  await choices.selectCourse('基础数学')
+  await choices.selectPaper('随堂练习')
+  const confirm = () => by('.ze-upload-dialog .ze-amber')
+  await waitFor(document, () => confirm()?.disabled === false, blocked)
+  assert.match(by('.ze-upload-dialog').textContent, /1 题含临时图片，上传时会跳过/)
+  assert.match(confirm().textContent, /确认上传 1 题/)
+  assert.deepEqual(writes, [])
+  confirm().click()
+  await waitFor(document, () => !by('.ze-upload-dialog'), blocked)
+  assert.deepEqual(writes, ['POST'])
+  assert.match(by('.ze-preview-item:first-child').textContent, /已在试卷中|已添加/)
+  assert.match(by('.ze-preview-item:last-child').textContent, /仅本地导出/)
+  assert.deepEqual(blocked, [])
 })

@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="ze-sidebar" aria-label="ZError 题库"
+    class="ze-sidebar" :aria-label="displayName"
     :data-state="!visible ? 'hidden' : collapsed ? 'collapsed' : 'expanded'"
   >
     <button
@@ -14,17 +14,17 @@
     <div id="zerror-sidebar-content" class="ze-dock" :inert="collapsed || undefined">
       <div class="ze-header" :inert="$slots.overlay ? true : undefined">
         <img class="ze-avatar" :src="avatar" alt="" draggable="false" />
-        <span class="ze-title">ZError 题库</span>
+        <span class="ze-title" lang="en">{{ displayName }}</span>
         <small>v{{ version }}</small>
         <button
           ref="collapseButton" type="button" class="ze-collapse"
           aria-label="收起侧边栏" title="收起侧边栏" aria-controls="zerror-sidebar-content"
           aria-expanded="true" @click="setCollapsed(true)"
         >
-          <PanelIcon name="collapse" :size="19" />
+          <PanelIcon name="collapse" :size="24" />
         </button>
       </div>
-      <nav class="ze-nav" :inert="$slots.overlay ? true : undefined" aria-label="ZError 导航">
+      <nav class="ze-nav" :inert="$slots.overlay ? true : undefined" :aria-label="displayName + ' 导航'">
         <div class="ze-rail" :style="{ '--ze-tabs': pages.length, '--ze-index': pages.findIndex(tab => tab.id === page) }">
           <button
             v-for="tab in pages" :key="tab.id" type="button"
@@ -54,6 +54,7 @@ import { getSavedWindowState, saveWindowState } from '../utils/preference.js'
 
 const props = defineProps({ page: { type: String, required: true } })
 const emit = defineEmits(['update:page', 'dismiss'])
+const displayName = 'ZE Script'
 const pages = [
   { id: 'upload', text: '题目', label: '题目清单' },
   { id: 'campus', text: '校园题库', label: '校园题库' },

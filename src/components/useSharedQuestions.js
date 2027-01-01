@@ -1,25 +1,62 @@
 import { onScopeDispose, shallowRef, watch } from 'vue'
 import { appendQuestions } from '../utils/question-export.js'
 import { questionTypes } from '../utils/question-format.js'
+import { imageLabel, imageSource, recordImages } from '../utils/question-images.js'
 
 export const questionListKey = 'zerror_question_list_v1'
 
+// 旧版可能将临时地址直接拼入题干。按新格式分离，避免上传浏览器私有地址或整段图片数据。
+function legacyLocalImages() {
+  const urls = []
+  const temporary = /data:image\/[\w+.-]+;base64,[\w+/]+=*|blob:https?:\/\/[\w.:-]+\/[a-z0-9-]+/gi
+  function convert(text) {
+    return text.replace(temporary, raw => {
+      const src = imageSource(raw)
+      if (!src) return raw
+      if (!urls.includes(src)) urls.push(src)
+      return imageLabel(src, urls.indexOf(src))
+    })
+  }
+  return { urls, convert }
+}
+
 // 与 exportQuestion 使用同一组公开字段。不要把旧页面的对象、账号或试卷上下文带入新页面。
-function readQuestion({ type, title, options, answers, personal, children }) {
+function readQuestion({ type, title, options, answers, personal, children, imageUrls, imageSizes }, legacy) {
   const strings = values => Array.isArray(values) && values.every(value => typeof value === 'string')
   if (typeof type !== 'string' || typeof title !== 'string' || typeof personal !== 'boolean' ||
       !strings(options) || !strings(answers) || !Array.isArray(children)) throw new Error('无效题目')
+  if (legacy && imageUrls == null) {
+    const { urls, convert } = legacyLocalImages()
+    title = convert(title)
+    options = options.map(convert)
+    answers = answers.map(convert)
+    imageUrls = [...urls, ...recordImages([title, ...options, ...answers])]
+  }
+  const fields = [title, ...options, ...answers]
+  if (imageUrls != null && (!strings(imageUrls) || imageUrls.some((src, i) =>
+    !src || imageSource(src) !== src || !fields.some(field => field.includes(imageLabel(src, i)))
+  ))) throw new Error('无效图片')
+  // 尺寸只影响排版，来自旧标签的无效值不应妨碍读取原题。
+  const sizes = Array.isArray(imageSizes) && imageSizes.length === imageUrls?.length
+    ? imageSizes.map(size => {
+        if (Number.isInteger(size?.height) && size.height >= 8 && size.height <= 56) return { height: size.height }
+        if (Number.isInteger(size?.width) && size.width >= 8 && size.width <= 240) return { width: size.width }
+        return null
+      })
+    : null
   return {
     type, typeName: Object.hasOwn(questionTypes, type) ? questionTypes[type] : '题目',
-    title, options, answers, personal, children: children.map(readQuestion),
+    title, options, answers, personal, children: children.map(child => readQuestion(child, legacy)),
+    ...(imageUrls?.length ? { imageUrls } : {}),
+    ...(sizes?.some(Boolean) ? { imageSizes: sizes } : {}),
   }
 }
 
 function decode(raw) {
   if (raw == null) return { id: '', items: [] }
-  const { id, parent, action, items } = JSON.parse(raw)
+  const { id, parent, action, items, schema } = JSON.parse(raw)
   if (typeof id !== 'string' || !Array.isArray(items)) throw new Error('无效清单')
-  return { id, parent, action, items: items.map(readQuestion) }
+  return { id, parent, action, items: items.map(item => readQuestion(item, !schema)) }
 }
 
 // 只把已确认题目放进脚本管理器。网页本身的存储按域隔离，不用于共享清单。
@@ -37,7 +74,7 @@ export function useSharedQuestions({ paused, onRemote }) {
     if (next === items.value) return true
     if (enabled) {
       const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
-      const snapshot = { id, parent: current.id, action, items: next }
+      const snapshot = { schema: 2, id, parent: current.id, action, items: next }
       const previous = lastRaw
       try {
         lastRaw = JSON.stringify(snapshot)
