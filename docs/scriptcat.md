@@ -1,23 +1,21 @@
-## 把几次作业合成一份复习资料
+![ZE Script](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script-logo-small.png)
 
-在学习通、中国大学 MOOC 或智慧职教打开作业或测验详情页，**ZE Script** 会在右侧列出你确认加入的题目。**预览和导出无需登录 ZError。**
+## 把几次作业合成一份复习卷
 
-[ZError 在线题库 · tiku.zerrorai.com](https://tiku.zerrorai.com/)　[进入校园题库](https://tiku.zerrorai.com/campus)
+学习通 · 中国大学 MOOC · 智慧职教
 
-### 第一次使用
+用 ZE Script 把题目、配图和答案**一起导出**，留着考前复习。也可以**上传到[校园题库](https://tiku.zerrorai.com/campus)**，分享给同学。
 
-1. 安装后刷新题目页。侧栏会提示发现了几道新题，点「加入」查看题干、选项和页面已有的答案。
-2. 换到下一份作业，点「追加」只收录新题。只想保留这次作业，点「替换」。
-3. 在底部选格式，点「导出」。要打印选 PDF，要编辑选 Word，要按行整理选 Excel。也支持 TXT 和 JSON。
+[PDF 样张](https://github.com/Miaozeqiu/ZErrorScript/blob/master/docs/sample.pdf) · [使用指南](https://github.com/Miaozeqiu/ZErrorScript/blob/master/docs/guide.md) · [在线题库](https://tiku.zerrorai.com/)
 
-![同一组示例题在原页面和 ZE Script 侧栏中的对照，包含分式、坐标图和选择题](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script.jpg)
+![ZE Script 把作业里的分式、坐标图、选项和答案收进同一份清单。](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script.jpg)
 
-### 带图的题怎么保存？
+## 怎么用
 
-点题图可放大，左右拖动蓝色题号可快速跳题。Word、Excel 和 PDF 会嵌入能读取的图片。公式图在 Word 和 PDF 中保留在原句里。遇到加载失败的网络图片，文件会保留原链接。
+安装后刷新作业或测验页面。
 
-### 上传到本校课程
+- **合并作业**　打开作业，点侧栏里的「加入」。下一份点「追加」，重复的题只收一次。
+- **自己复习**　想打印就导出 PDF，想做笔记就选 Word。也支持 Excel、TXT 和 JSON。
+- **分享给同学**　点「上传题目」，选好课程和试卷后确认上传。同学就能在校园题库里按课程找到这份卷子。
 
-在「校园题库」中登录，按提示绑定学校并完成学生认证。点「上传题目」，选课程和试卷，也可以新建试卷。核对查重结果后点「确认上传」。网络图片以原链接上传，含临时图片的题目会跳过。
-
-侧栏收起时，点右侧猴子头像即可展开。按 **F9** 显示或隐藏侧栏，按 **Shift + F9** 直接展开。
+导出不用登录 ZError。第一次上传时，按提示绑定学校并完成学生认证。

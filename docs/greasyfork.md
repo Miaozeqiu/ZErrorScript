@@ -1,23 +1,21 @@
-## ZE Script 怎样整理题目？
+![ZE Script](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script-logo-small.png)
 
-例如，要把三次章节练习整理成一份 PDF，打开第一份练习，点击侧栏的「加入」。依次打开另外两份，点「追加」，最后选择 PDF 并点「导出」。脚本会去重，**无需登录 ZError 即可导出**。
+## 把几次作业合成一份复习卷
 
-支持学习通、中国大学 MOOC 和智慧职教。脚本读取当前页面已加载的题目和答案。页面没有提供答案时，仍可保留题目。
+学习通 · 中国大学 MOOC · 智慧职教
 
-![ZE Script 侧栏实机示例，展示题干中的分式、坐标图和选项](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script.jpg)
+用 ZE Script 把题目、配图和答案**一起导出**，留着考前复习。也可以**上传到[校园题库](https://tiku.zerrorai.com/campus)**，分享给同学。
 
-### 选哪种格式？
+[PDF 样张](https://github.com/Miaozeqiu/ZErrorScript/blob/master/docs/sample.pdf) · [使用指南](https://github.com/Miaozeqiu/ZErrorScript/blob/master/docs/guide.md) · [在线题库](https://tiku.zerrorai.com/)
 
-- **Word、PDF** 适合整理讲义或打印。公式图保留在题干中的原位置。
-- **Excel** 适合筛选和分类。题图放在对应文字下方。
-- **TXT、JSON** 适合纯文本整理或后续处理。网络图片保留原网址。
+![ZE Script 把作业里的分式、坐标图、选项和答案收进同一份清单。](https://raw.githubusercontent.com/Miaozeqiu/ZErrorScript/master/docs/ze-script.jpg)
 
-前三种格式会嵌入成功读取的题图。受访问限制的网络图片会保留原链接。
+## 怎么用
 
-### 清单和上传
+安装后刷新作业或测验页面。
 
-同一浏览器配置下，三个平台共用脚本管理器保存的清单。点「替换」会把清单换成本页题目，点「清空」会同步清空其他标签页的清单。清空后可在 6 秒内撤销。
+- **合并作业**　打开作业，点侧栏里的「加入」。下一份点「追加」，重复的题只收一次。
+- **自己复习**　想打印就导出 PDF，想做笔记就选 Word。也支持 Excel、TXT 和 JSON。
+- **分享给同学**　点「上传题目」，选好课程和试卷后确认上传。同学就能在校园题库里按课程找到这份卷子。
 
-如需上传，在「校园题库」中登录 [ZError 在线题库](https://tiku.zerrorai.com/)，按提示绑定学校并完成认证。点「上传题目」，选择课程和试卷，核对查重结果后确认。也可以在选课后新建试卷。上传保留图片原网址，含临时图片的题目会跳过。
-
-安装后请刷新题目页。找不到侧栏时，按 **Shift + F9** 展开。
+导出不用登录 ZError。第一次上传时，按提示绑定学校并完成学生认证。

@@ -1,131 +1,46 @@
-# ZE Script · ZError 题库上传
+<h1 align="center"><img src="docs/ze-script-logo.png" alt="ZE Script" width="296" /></h1>
 
-把分散在**学习通、中国大学 MOOC 和智慧职教**的作业与测验整理成一份复习资料。侧栏会识别题干、选项、题图和页面已有的答案。确认加入后，可以跨页去重、导出文件，也可以批量上传到本校的课程和试卷。
+<div align="center">
 
-[脚本猫安装](https://scriptcat.org/zh-CN/script-show-page/5270) · [Greasy Fork 安装](https://greasyfork.org/zh-CN/scripts/613227) · [GitHub 正式版下载](https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js) · [版本记录](https://github.com/Miaozeqiu/ZErrorScript/releases)
+[![最新版本][release-badge]][release]
+[![构建状态][build-badge]][build]
+[![脚本猫累计安装量][installs-badge]][scriptcat]
 
-**题库官网** [tiku.zerrorai.com](https://tiku.zerrorai.com/) · [进入校园题库](https://tiku.zerrorai.com/campus) · [学生认证](https://tiku.zerrorai.com/dashboard?section=studentCertification)
+**把几次作业合成一份复习卷**<br>
+学习通 · 中国大学 MOOC · 智慧职教
 
-## 第一次导出
+**安装**　[脚本猫][scriptcat] · [Greasy Fork][greasyfork] · [GitHub][download]
 
-1. 安装脚本管理器，从上面三个渠道任选一个安装「ZError题库上传」。已安装的用户直接检查更新即可。刷新作业或测验详情页，看不到侧栏时按 **Shift + F9**。
-2. 点「加入」预览本页题目。打开下一份练习，点「追加」保留原清单并加入新题。
-3. 在底部选择格式，点「导出」。**整理和导出无需登录 ZError。**
+[PDF 样张](docs/sample.pdf) · [使用指南](docs/guide.md) · [在线题库](https://tiku.zerrorai.com/)
 
-| 想做什么 | 选择格式 | 图片和公式 |
-| --- | --- | --- |
-| 编辑讲义、补充笔记 | Word | 可读取的题图随文保存，公式图保留在原句中 |
-| 打印或离线阅读 | PDF | 按页保存图文，适合直接打印 |
-| 筛选和分类 | Excel | 图片在对应文字下方，图号标明原位置 |
-| 复制文本、导入其他工具 | TXT、JSON | 保留网络图片的原网址 |
+</div>
 
-![基础数学随堂练习与 ZE Script 题目清单对照，包含分式、坐标图和选择题](docs/ze-script.jpg)
+用 ZE Script 把题目、配图和答案**一起导出**，留着考前复习。也可以**上传到[校园题库](https://tiku.zerrorai.com/campus)**，分享给同学。
 
-打开「校园题库」并登录，按提示绑定学校、完成学生认证，即可查看本校课程。在课程内可查看当前学习平台的试卷。上传时可以选已有试卷，或新建试卷后再确认上传。
+<picture>
+  <source media="(max-width: 520px)" srcset="docs/ze-script-panel.jpg">
+  <img src="docs/ze-script.jpg" alt="ZE Script 把作业里的分式、坐标图、选项和答案收进同一份清单。">
+</picture>
 
-从 1.0.8 升级前，请先处理旧版暂存区里需要的题目。旧版自动收集的题目不会自动加入新清单。
+## 怎么用
 
-<details>
-<summary>清单同步、题图保存与上传细节</summary>
+先装 [脚本猫](https://scriptcat.org/) 或 [Tampermonkey](https://www.tampermonkey.net/)，再[安装 ZE Script][download]。
 
-## 在侧栏整理题目
+- **合并作业**　打开作业，点侧栏里的「加入」。下一份点「追加」，重复的题只收一次。
+- **自己复习**　想打印就导出 PDF，想做笔记就选 Word。也支持 Excel、TXT 和 JSON。
+- **分享给同学**　点「上传题目」，选好课程和试卷后确认上传。同学就能在校园题库里按课程找到这份卷子。
 
-打开作业或测验详情页后，侧栏自动解析已加载的题目，先提示新题数量。点「加入」后，题卡才会出现在「题目清单」里。清单标题和题号固定在导航下方。左右拖动蓝色题号，列表会平滑滚动并高亮对应题卡。松手停在所选题，拖动中按 Esc 回到原来的位置。多空答案按空号排列，阅读材料和小题放在一起。
+导出不用登录 ZError。第一次上传时，按提示绑定学校并完成学生认证。
 
-同一浏览器配置下，学习通、中国大学 MOOC 和智慧职教通过同一份用户脚本共用清单。刷新、关闭标签页或重新打开浏览器后仍能继续使用。切换网站或题组时，侧栏会先去重，再询问是否加入新题。确认前，题卡、导出和批量上传都只使用原清单。
+[反馈问题][issues] · [开发指南](docs/development.md) · [更新日志][releases]
 
-- 「追加」保留原有顺序，只追加清单中没有的题目。
-- 「替换」改用本页全部题目，包含和原清单重复的题目。
-- 「暂不加入」保留原清单。同批题目重新解析时不会反复询问。
-
-追加、替换、清空和撤销会同步到其他已打开的页面。点「清空」后，侧栏显示当前页已解析的题数。点「导入本页」只加入当前页的题目。要恢复清空前的整份清单，可在 6 秒内点「撤销」。如果另一页已修改清单，原来的撤销按钮会消失。清空不会删除已下载的文件或已上传的题目。
-
-脚本管理器会保存已确认的题干、选项、答案、图片地址和材料小题。可读取的图片会单独缓存，方便换站后继续预览和导出。清空清单时会一并清理对应的缓存。账号、试卷选择、待确认题目和撤销记录均不随清单共享。开发加载器与正式版各自保存一份清单。
-
-## 导出和上传
-
-预览和导出无需登录或选卷。在侧栏底部选择 Word、Excel、PDF、TXT 或 JSON，点「导出」。默认生成 Word 文件。导出包括清单中的无答案题、已有题和材料小题，不受上传筛选影响。个人作答与标准答案分别标注。音频保留名称。PDF 以图片分页，适合打印，需要搜索或编辑文字时可用 Word 或 TXT。
-
-点击侧栏题图可查看全图。把鼠标移到想看的位置滚动滚轮，或用双指捏合来缩放。也可以点底部的 − 和 + 逐级缩放。点图可放大局部，拖动可查看其他部分。底部的 100% 表示图片适应窗口时的大小，点比例数字或按 0 恢复全图。按 Esc 或点击图片外的空白处关闭。
-
-侧栏、Word 和 PDF 会将公式图片放在原句中的对应位置。Excel 用图号标出位置，图片在同一列文字下方。图片里的文字不会自动转成可编辑文字。网页直接排版的常见上下标、分式和根号会尽量转成可读文字，复杂公式请对照原题核对。
-
-- Word、Excel 和 PDF 会嵌入成功读取的图片，下载后可离线查看。遇到过期或限制访问的图片，侧栏会提示未能嵌入的数量，文件中保留可用的原网址。
-- TXT 和 JSON 保留网络图片的原网址。临时图片建议导出 Word、Excel 或 PDF。
-- 上传到校园题库时，图片以原网址随题目保存。若原站要求登录或网址已过期，其他人可能看不到图片。含本地临时图片的题目会跳过上传，材料题按整组处理。
-
-要上传清单中的题目，点底部「上传题目」，在弹窗里选课程和试卷。查重后，核对新增、更新和跳过的数量，按需开启「包含无答案题目」，再点「确认上传」。直接关闭弹窗会保留选择，不会批量写入。也可以关掉弹窗后，用原页面题目旁的按钮单独上传。
-
-如果需要新卷，选好课程后点「新建试卷」，输入名称并点「创建并选中」。正式版会在所选课程下创建一份空卷，自动标记当前学习平台，随后返回上传弹窗查重。取消建卷会保留原选择。遇到同名提示时，继续创建会保留两份试卷。创建后关闭上传弹窗会保留新卷。
-
-在没有题目的页面，也能查看、导出和上传已确认的清单。若其他页面修改了清单，未确认的上传弹窗会关闭，请重新核对数量。已开始的上传只处理本次确认的题目，结束后立即显示最新清单。
-
-</details>
-
-<details>
-<summary>本地开发、调试与构建</summary>
-
-## 在 Edge 和脚本猫中开发
-
-使用 Node.js 20 或更高版本。在项目根目录首次运行 `npm ci` 安装依赖。
-
-1. 运行 `npm run dev`，等终端显示构建已就绪。
-2. 首次使用时，在 Edge 打开[安装开发加载器](http://127.0.0.1:5197/zerror-dev.user.js)。在脚本猫里启用「ZError 开发加载器」，停用「ZError题库上传」，避免重复运行。如果安装过名为「ZError题库上传脚本」的本地测试版，也请将它停用。各版本的登录状态和偏好分别保存。
-3. 打开匹配的 HTTPS 页面，例如[中国大学 MOOC](https://www.icourse163.org/)。安装加载器前已打开的页面需要刷新一次。
-4. 编辑 `src/` 下的 Vue、JS 或 CSS 文件并保存。Vite 构建成功后，加载器会卸载旧实例并挂载新实例，宿主网页不会刷新。
-
-右侧栏顶部可切换「题目」和「校园题库」。点右上角按钮收起，点右侧红底猴子头像展开。F9 隐藏或恢复整个侧边栏，Shift + F9 直接展开。侧边栏从网页右侧滑入，覆盖在原有内容上，网页宽度和排版保持不变。系统开启「减少动态效果」时直接切换。宽度不超过 760 像素的窗口默认收起，不改变桌面上的收起偏好。
-
-「校园题库」首页显示当前账号可见的完整课程目录和全平台统计。进入课程后，学习通、中国大学 MOOC、智慧职教只显示当前平台的作业与测验。其他平台、无来源标签、未分类和已归档的内容不参与列表、搜索、计数与同名卷编号。点击试卷查看题目，返回时保留上一层的搜索词和滚动位置。浏览题库不会把题目加入共享清单。
-
-以后只需要运行 `npm run dev`。不需要开启脚本猫的 VSCode 自动连接或外部接入。脚本热替换会重置临时界面状态，可能中断进行中的批量操作。请用本地预览测试上传。
-
-## 用学习通页面测试导入
-
-先停止普通开发服务，再运行 `npm run dev:local`。在学习通自测作业页点「校园题库」，确认显示「本机试卷无需登录」。模拟上传的题目只保存在当前页的内存中，侧栏停用登录和外链，学习通页面及其学习通子框架均不提供跨域请求接口。其他平台仍走正常流程。学习通上的建课、作业发布和提交仍是真实操作。
-
-1. 打开自测题目，点「加入 4 题」，核对清单后点「上传题目」。选择「基础数学」和「随堂练习」，检查查重统计，再关闭弹窗。
-2. 单题加入后再批量导入其余题目。切到同一课程的「单元测验」，确认题目仍可新增。切回「随堂练习」后，已经导入的题目应全部跳过。
-3. 改选「大学英语」，确认试卷选择已清空。点「新建试卷」，输入名称并点「创建并选中」，确认新卷已选中，原有「词汇练习」和「阅读测验」仍可选。刷新、关闭页面或热更新会重置本机选择与试卷，正式版偏好保持不变。
-4. 结束后停止服务并运行 `npm run dev`，在学习通页面确认侧栏已恢复。开发加载器会缓存上次构建，仅停止服务不会切换模式。
-
-### 在学习通只读预览指定用户的校园
-
-在有相应数据库访问权限的开发机上，可用 `npm run dev:local -- --campus-user=9` 启动。打开 `https://mooc1.chaoxing.com` 的作业页，点「校园题库」。用户编号由启动参数固定，每次请求重新核对认证、校园和年级范围。仅允许本机服务读取目录和试题，上传仍使用本机模拟试卷。独立预览页继续使用示例数据。
-
-读取程序使用 Python 3、`psycopg2` 和 `python-dotenv`。默认使用相邻项目 `ze-admin-backend/.venv/bin/python` 或 `python3`，可用 `ZERROR_PREVIEW_PYTHON` 指定解释器。连接配置优先读取环境中的 `USER_DB_*`、`MAIN_DB_*`，缺失时从相邻项目 `zerror-campus-bank-backend/.env` 补充。数据库配置仅在本机读取。停止该进程即关闭读取服务，重新运行 `npm run dev:local` 可恢复模拟模式。正式包始终使用当前登录账号。
-
-## 在本机预览
-
-[侧边栏界面规范](UI.md)记录了控件颜色、间距、短窗口布局和交互验收步骤。
-
-运行 `npm run preview`，打开[本机选课与换卷测试](http://127.0.0.1:5198/preview/?bank=local)即可使用与学习通隔离模式相同的两门课程、四份空白试卷。无需登录或安装脚本猫。独立预览页只模拟当前标签的存储。验证跨站同步时，请在同一份用户脚本下分别打开学习通和中国大学 MOOC。
-
-先点「加入 4 题」，再用「换到第二组题」测试新题提示。第一组 4 题，第二组 3 题，其中有 1 题重复。侧栏应提示 2 道新题。追加后导出 6 题，替换后导出 3 题，暂不加入则仍导出 4 题。
-
-[带图题目预览](http://127.0.0.1:5198/preview/?bank=local&images=1)提供题干图、纯图片选项和公式答案共 3 道样题，可在本机验证放大、导出和上传。
-
-[行内公式与大图预览](http://127.0.0.1:5198/preview/?bank=local&formulas=1)提供 6 道样题，可核对同一句中的两张公式图、分式、上下标和第 4 题的高清坐标图。
-
-打开[随堂练习预览](http://127.0.0.1:5198/preview/)。预览页直接使用 Vite 的 Vue 和 CSS 热更新，不需要安装脚本猫。
-
-确认加入后点「上传题目」，选择「基础数学」和「随堂练习」后应自动显示新增 1、更新 1、跳过 2。打开「包含无答案题目」后应为新增 2、更新 1、跳过 1。模拟上传后所有题目都应显示「已在试卷中」。数据仅保存在内存中，刷新即可复位。
-
-[公众号二维码预览](http://127.0.0.1:5198/preview/?login=qr) 展示未登录时的侧边栏。图片与正式版相同，点击「获取验证码」后显示「仅供预览」，不会请求真实登录服务。更新二维码时替换 `src/assets/wechat.jpg`，构建时 Vite 会将图片嵌入脚本。
-
-## 停服与排查
-
-- 按 Ctrl+C 停止服务。加载器在脚本猫中缓存最近一次校验通过且已启动的构建，开发服务离线时会使用这份缓存。服务恢复后会自动重连，退避等待最长 30 秒。
-- 构建报错时继续使用上一版。修复并保存后自动重试。查看终端中的构建编号和浏览器控制台的 `[ZError]` 日志可确认当前版本。
-- 服务仅监听 `127.0.0.1:5197`。每次构建使用本机密钥签名，加载器通过 Web Crypto 验证签名，因此开发模式需要 HTTPS 页面。密钥位于 `~/.config/zerror-script/dev-key.pem`，不要共享或提交。
-- 若 5197 端口被占用，可用 `ZERROR_DEV_PORT=5199 npm run dev` 更换端口。更改端口、重建密钥、修改加载器本身或修改匹配范围和权限时，重启服务并用终端中的地址更新一次加载器。
-- 需要切回独立安装版时，在脚本猫停用开发加载器，启用正式版即可。
-
-## 测试与构建
-
-- `npm test` 检查三平台图文解析、图片缓存与跨站同步、文档导出、单题和批量写入、重复导入、组合题重试，以及开发加载器的签名校验、缓存回退、实例卸载和权限隔离。
-- `npm run build` 生成可独立安装的 `dist/bilibili-window.user.js`，不依赖开发服务或本机密钥。
-- `npm run build:pack` 兼容原打包流程，额外通过 Python 3 生成根目录下的 `bilibili-window-packed.user.js`。
-- 见[自动发版与脚本站同步](.github/RELEASE.md)。
-
-</details>
+[scriptcat]: https://scriptcat.org/zh-CN/script-show-page/5270
+[greasyfork]: https://greasyfork.org/zh-CN/scripts/613227
+[download]: https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js
+[release]: https://github.com/Miaozeqiu/ZErrorScript/releases/latest
+[releases]: https://github.com/Miaozeqiu/ZErrorScript/releases
+[build]: https://github.com/Miaozeqiu/ZErrorScript/actions/workflows/release.yml
+[issues]: https://github.com/Miaozeqiu/ZErrorScript/issues
+[release-badge]: https://img.shields.io/github/v/release/Miaozeqiu/ZErrorScript?label=%E7%89%88%E6%9C%AC&color=cb7218
+[build-badge]: https://img.shields.io/github/actions/workflow/status/Miaozeqiu/ZErrorScript/release.yml?branch=master&label=CI
+[installs-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fscriptcat.org%2Fapi%2Fv2%2Fscripts%2F5270&query=%24.data.total_install&label=%E8%84%9A%E6%9C%AC%E7%8C%AB&suffix=+%E6%AC%A1%E5%AE%89%E8%A3%85&color=1677bc
