@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import css from './style.css?inline'
 import { localBankEnabled } from './utils/local-mode.js'
+import { bankOrigin } from './utils/question-bank.js'
 
 let app
 let root
@@ -99,8 +100,8 @@ if (!localBankEnabled && window.top !== window.self) {
 }
 
 const mountApp = () => {
-  // zerror.cc 页面只提供接口，不渲染侧边栏
-  if (window.location.hostname.includes('zerror.cc')) {
+  // 题库网页只使用题图请求接口，不渲染学习平台的侧栏。
+  if (window.location.origin === bankOrigin) {
     return
   }
 

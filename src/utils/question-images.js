@@ -1,3 +1,5 @@
+import { bankHost } from './question-bank.js'
+
 // 图片与文字共用原来的题干、选项和答案字段。只把解析器确实见过的图片当作图片，
 // 普通网址不触发请求。临时图的内容只保存在本机，正文用短标记代替。
 export const isWebImage = src => /^https?:\/\//i.test(src)
@@ -85,7 +87,8 @@ export function recordImages(fields, inList) {
       }
       const { protocol, port, hostname, pathname } = new URL(src)
       if (protocol !== 'https:' || port) continue
-      const site = /(^|\.)(chaoxing\.com|icourse163\.org|nosdn\.127\.net|icve\.com\.cn|zerror\.cc)$/.test(hostname)
+      const site = hostname === bankHost ||
+        /(^|\.)(chaoxing\.com|icourse163\.org|nosdn\.127\.net|icve\.com\.cn|zerror\.cc)$/.test(hostname)
       if (!site) continue
       if (/\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(pathname) ||
           hostname === 'p.ananas.chaoxing.com' || pathname.startsWith('/ananas/latex/')) images.add(src)

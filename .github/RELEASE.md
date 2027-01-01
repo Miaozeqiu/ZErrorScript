@@ -10,6 +10,8 @@
 
 [脚本猫 5270](https://scriptcat.org/zh-CN/script-show-page/5270/manage) 和 [Greasy Fork 613227](https://greasyfork.org/zh-CN/scripts/613227) 都已开启定期自动同步，使用 GitHub 最新正式版的固定安装地址作为同步源。
 
+两个站点的短简介来自 `vite.config.js` 的 `@description`。脚本猫的[详细说明](../docs/scriptcat.md)和 Greasy Fork 的[默认附加信息](../docs/greasyfork.md)各自使用对应文件在 `master` 分支上的 Markdown 原文。更新后核对两站的题库入口、示例图和下载版本。题库网页使用 [tiku.zerrorai.com](https://tiku.zerrorai.com/)，网页地址集中在 `src/utils/question-bank.js`。
+
 ```
 https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js
 ```

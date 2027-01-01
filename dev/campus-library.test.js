@@ -19,6 +19,28 @@ before(async () => {
   code = bundle.output.find(chunk => chunk.isEntry).code
 })
 
+test('题库新站沿用原脚本标识，只启用题图接口，页面不显示学习侧栏', async t => {
+  const header = code.split('// ==/UserScript==')[0]
+  assert.match(header, /^\/\/ @name\s+ZError题库上传$/m)
+  assert.match(header, /^\/\/ @homepageURL\s+https:\/\/tiku\.zerrorai\.com\/$/m)
+  assert.match(header, /^\/\/ @match\s+https:\/\/tiku\.zerrorai\.com\/\*$/m)
+  assert.match(header, /^\/\/ @connect\s+tiku\.zerrorai\.com$/m)
+  assert.doesNotMatch(header, /tiku\.zerror\.cc|\*\.zerror(?:ai)?\./)
+  const { window } = new JSDOM('<main></main>', {
+    url: 'https://tiku.zerrorai.com/course/2', runScripts: 'outside-only',
+  })
+  t.after(() => window.close())
+  let dispose
+  window.unsafeWindow = window
+  window.__zerrorOnDispose = cleanup => { dispose = cleanup }
+  window.eval(code)
+  await delay(0)
+  assert.equal(typeof window.ZErrorScript?.request, 'function')
+  assert.equal(window.document.getElementById('zerror-window-root'), null)
+  dispose()
+  assert.equal(window.ZErrorScript, undefined)
+})
+
 const courses = [
   { ID: 2, Name: '基础几何', folder_count: 2, question_count: 3 },
   { ID: 3, Name: '古典文学', folder_count: 1, question_count: 1 },
@@ -72,6 +94,7 @@ async function setup(t, status, catalog = courses, url = 'https://mooc1.chaoxing
     ['/folders/21/questions', [reading]],
   ])
   const calls = []
+  const opened = []
   const blocked = []
   const listeners = new Map()
   let listenerId = 0
@@ -94,6 +117,7 @@ async function setup(t, status, catalog = courses, url = 'https://mooc1.chaoxing
   })
   Object.assign(window, {
     unsafeWindow: window,
+    open: (...args) => opened.push(args),
     __zerrorOnDispose: cleanup => { dispose = cleanup },
     GM_getValue: (name, fallback) => storage.get(name) ?? fallback,
     GM_setValue: name => blocked.push(['写入', name]),
@@ -121,7 +145,7 @@ async function setup(t, status, catalog = courses, url = 'https://mooc1.chaoxing
   await until(() => by('.ze-preview-title')?.textContent === '原来的清单题目')
   by('.ze-nav [aria-label="校园题库"]').click()
   return {
-    by, all, until, calls, routes,
+    by, all, until, calls, routes, opened,
     switchAccount(nextToken, campus) {
       routes.set('/user/campus', campus)
       const key = 'zaizhexue_token'
@@ -277,10 +301,21 @@ test('平台过滤后按更新时间区分同名试卷，搜索和详情保留�
 })
 
 test('校园尚未认证时保留认证入口，不读取课程、试卷和题目', async t => {
-  const { by, until, calls } = await setup(t, 'unverified')
+  const { by, until, calls, opened } = await setup(t, 'unverified')
   await until(() => by('.ze-page')?.textContent.includes('去认证'))
   assert.equal(by('.ze-library-course, .ze-library-paper, .ze-preview-item'), null)
+  by('.ze-page .ze-action').click()
+  assert.deepEqual(opened, [['https://tiku.zerrorai.com/dashboard?section=studentCertification', '_blank', 'noopener']])
   assert.deepEqual(calls, ['/user/campus'])
+})
+
+test('未绑定校园时从侧栏直达新版校园题库', async t => {
+  const { by, until, opened, switchAccount } = await setup(t, 'unverified')
+  await until(() => by('.ze-page')?.textContent.includes('去认证'))
+  switchAccount('unbound', { campus: null })
+  await until(() => by('.ze-page')?.textContent.includes('去绑定'))
+  by('.ze-page .ze-action').click()
+  assert.deepEqual(opened, [['https://tiku.zerrorai.com/campus', '_blank', 'noopener']])
 })
 
 test('跨标签切换账号立即隐藏旧题库，迟到的试卷与校园响应不会覆盖新账号', async t => {

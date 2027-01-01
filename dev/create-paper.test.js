@@ -136,6 +136,11 @@ test('上传时新建试卷，空白名称不能提交，取消保留课程且�
   await until(() => !by('.ze-paper-name') && field('试卷'))
   assert.equal(field('课程').value, '基础几何')
   assert.equal(field('试卷').value, '')
+  const opened = []
+  const manage = by('[aria-label="添加或管理课程"]')
+  manage.ownerDocument.defaultView.open = (...args) => opened.push(args)
+  manage.click()
+  assert.deepEqual(opened, [['https://tiku.zerrorai.com/campus', '_blank', 'noopener']])
   assert.equal(creates.length, 0)
 })
 

@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'path'
 import { version } from './package.json'
+import { bankHost, bankOrigin } from './src/utils/question-bank.js'
 
 const icon = readFileSync(resolve(__dirname, 'src/assets/panel/monkey-32.png'), 'base64')
 // 保持脚本站 5270 现有脚本的安装标识和更新来源。
@@ -31,13 +32,13 @@ export default defineConfig(({ command, mode }) => ({
 // @name         ${scriptName}
 // @namespace    http://tampermonkey.net/
 // @version      ${version}
-// @description  解析学习通、中国大学 MOOC 和智慧职教的题目，跨页面整理清单，导出 Word、Excel、PDF、TXT、JSON 或上传到 ZError 校园题库。
+// @description  跨页整理学习通、中国大学 MOOC 和智慧职教的题目，自动去重并预览题图与公式。可导出 Word、Excel、PDF、TXT、JSON，也可批量上传到 ZError 校园题库。
 // @author       ZError
-// @homepageURL  https://github.com/Miaozeqiu/ZErrorScript
+// @homepageURL  ${bankOrigin}/
 // @supportURL   https://github.com/Miaozeqiu/ZErrorScript/issues
 // @match        *://*.chaoxing.com/*
 // @match        *://*.icourse163.org/*
-// @match        *://*.zerror.cc/*
+// @match        ${bankOrigin}/*
 // @match        *://*.zyk.icve.com.cn/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -49,7 +50,7 @@ export default defineConfig(({ command, mode }) => ({
 // @connect      scriptcat.org
 // @connect      app.zaizhexue.top
 // @connect      campuses.zerror.cc
-// @connect      tiku.zerror.cc
+// @connect      ${bankHost}
 // @connect      api.doubanflix.com
 // @connect      mooc1-api.chaoxing.com
 // @connect      p.ananas.chaoxing.com

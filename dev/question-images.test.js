@@ -5,12 +5,19 @@ import { effectScope, nextTick, shallowRef } from 'vue'
 import { questionContent, readImageSource } from '../src/parsers/content.js'
 import { addQuestionToExam, needsUpload } from '../src/parsers/chaoxing/import.js'
 import { useQuestionImages } from '../src/components/useQuestionImages.js'
-import { exportParts, imageParts, imageSource } from '../src/utils/question-images.js'
+import { exportParts, imageParts, imageSource, recordImages } from '../src/utils/question-images.js'
 
 const src = 'https://img.invalid/graph.svg?a=1&b=2'
 const data = 'data:image/png;base64,AA=='
 const blob = 'blob:https://site.invalid/uuid'
 const questions = [{ imageUrls: [src], children: [{ imageUrls: [src] }] }]
+
+test('题库记录识别新站图片和历史题图，其他站点及普通网页链接保持文本', () => {
+  const current = 'https://tiku.zerrorai.com/images/figure.png'
+  const earlier = 'https://cdn.zerror.cc/images/old.jpg'
+  assert.deepEqual(recordImages([current, earlier, 'https://tiku.zerrorai.com/campus',
+    'https://other.zerrorai.com/figure.png', 'https://tiku.zerrorai.com.invalid/figure.png']), [current, earlier])
+})
 
 test('懒加载与富文本图片按所在页面补全，保留网址参数，普通网址保持文本', () => {
   const { document } = new JSDOM('<img src="placeholder.gif" data-srcset="../q.svg 1x, ../q2.svg 2x">',

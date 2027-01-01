@@ -206,6 +206,7 @@ import ExportBar from './components/ExportBar.vue'
 import { useQuestionList } from './components/useQuestionList.js'
 import { useQuestionImages } from './components/useQuestionImages.js'
 import { hasLocalImage } from './utils/question-images.js'
+import { campusUrl, certificationUrl } from './utils/question-bank.js'
 import ChoiceField from './components/ChoiceField.vue'
 import UploadDialog from './components/UploadDialog.vue'
 import { clearQuestionUI, setQuestionState } from './parsers/ui.js'
@@ -408,7 +409,7 @@ const fetchCampus = async () => {
   campusInfo.value = data
   if (!data?.campus) {
     campusMessage.value = '未绑定校园，请先绑定'
-    campusActionUrl.value = 'https://tiku.zerror.cc/campus'
+    campusActionUrl.value = campusUrl
     campusActionText.value = '去绑定'
     courses.value = []
     folders.value = []
@@ -416,7 +417,7 @@ const fetchCampus = async () => {
   }
   if (data?.status === 'unverified') {
     campusMessage.value = '未认证，请完成认证'
-    campusActionUrl.value = 'https://tiku.zerror.cc/dashboard'
+    campusActionUrl.value = certificationUrl
     campusActionText.value = '去认证'
     courses.value = []
     folders.value = []
@@ -707,7 +708,7 @@ const retryCampus = () => fetchCampus().catch(() => {
   if (!signal.aborted) campusMessage.value = '读取失败'
 })
 
-const openCampusLink = () => window.open('https://tiku.zerror.cc/campus', '_blank', 'noopener')
+const openCampusLink = () => window.open(campusUrl, '_blank', 'noopener')
 const openCampusAction = () => {
   if (campusActionUrl.value) window.open(campusActionUrl.value, '_blank', 'noopener')
 }

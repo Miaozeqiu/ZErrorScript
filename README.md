@@ -1,10 +1,32 @@
-# ZError 题库上传
+# ZE Script · ZError 题库上传
+
+把分散在**学习通、中国大学 MOOC 和智慧职教**的作业与测验整理成一份复习资料。侧栏会识别题干、选项、题图和页面已有的答案。确认加入后，可以跨页去重、导出文件，也可以批量上传到本校的课程和试卷。
 
 [脚本猫安装](https://scriptcat.org/zh-CN/script-show-page/5270) · [Greasy Fork 安装](https://greasyfork.org/zh-CN/scripts/613227) · [GitHub 正式版下载](https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js) · [版本记录](https://github.com/Miaozeqiu/ZErrorScript/releases)
 
-用脚本管理器安装后，打开学习通、中国大学 MOOC 或智慧职教的题目页即可使用。已经安装过的用户只需更新一次，避免同时启用多个版本。整理和导出题目无需登录 ZError，上传到校园题库需要登录并选择课程和试卷。
+**题库官网** [tiku.zerrorai.com](https://tiku.zerrorai.com/) · [进入校园题库](https://tiku.zerrorai.com/campus) · [学生认证](https://tiku.zerrorai.com/dashboard?section=studentCertification)
+
+## 第一次导出
+
+1. 安装脚本管理器，从上面三个渠道任选一个安装「ZError题库上传」。已安装的用户直接检查更新即可。刷新作业或测验详情页，看不到侧栏时按 **Shift + F9**。
+2. 点「加入」预览本页题目。打开下一份练习，点「追加」保留原清单并加入新题。
+3. 在底部选择格式，点「导出」。**整理和导出无需登录 ZError。**
+
+| 想做什么 | 选择格式 | 图片和公式 |
+| --- | --- | --- |
+| 编辑讲义、补充笔记 | Word | 可读取的题图随文保存，公式图保留在原句中 |
+| 打印或离线阅读 | PDF | 按页保存图文，适合直接打印 |
+| 筛选和分类 | Excel | 图片在对应文字下方，图号标明原位置 |
+| 复制文本、导入其他工具 | TXT、JSON | 保留网络图片的原网址 |
+
+![基础数学随堂练习与 ZE Script 题目清单对照，包含分式、坐标图和选择题](docs/ze-script.jpg)
+
+打开「校园题库」并登录，按提示绑定学校、完成学生认证，即可查看本校课程。在课程内可查看当前学习平台的试卷。上传时可以选已有试卷，或新建试卷后再确认上传。
 
 从 1.0.8 升级前，请先处理旧版暂存区里需要的题目。旧版自动收集的题目不会自动加入新清单。
+
+<details>
+<summary>清单同步、题图保存与上传细节</summary>
 
 ## 在侧栏整理题目
 
@@ -37,6 +59,11 @@
 如果需要新卷，选好课程后点「新建试卷」，输入名称并点「创建并选中」。正式版会在所选课程下创建一份空卷，自动标记当前学习平台，随后返回上传弹窗查重。取消建卷会保留原选择。遇到同名提示时，继续创建会保留两份试卷。创建后关闭上传弹窗会保留新卷。
 
 在没有题目的页面，也能查看、导出和上传已确认的清单。若其他页面修改了清单，未确认的上传弹窗会关闭，请重新核对数量。已开始的上传只处理本次确认的题目，结束后立即显示最新清单。
+
+</details>
+
+<details>
+<summary>本地开发、调试与构建</summary>
 
 ## 在 Edge 和脚本猫中开发
 
@@ -100,3 +127,5 @@
 - `npm run build` 生成可独立安装的 `dist/bilibili-window.user.js`，不依赖开发服务或本机密钥。
 - `npm run build:pack` 兼容原打包流程，额外通过 Python 3 生成根目录下的 `bilibili-window-packed.user.js`。
 - 见[自动发版与脚本站同步](.github/RELEASE.md)。
+
+</details>
