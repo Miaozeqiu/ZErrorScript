@@ -1,10 +1,10 @@
-# 发布 ZError 题库上传
+# 发布 ZE Script
 
 推送到 `master` 后，GitHub Actions 使用 Node.js 24 安装锁定依赖、运行测试、构建并检查正式安装包。工作流先上传草稿并验证附件摘要，再发布为最新版。手动运行默认只验证，选择 `master` 并勾选 `publish` 才会发布。
 
 基础版本来自 `package.json`。补丁号等于基础补丁号加工作流运行编号减一。工作流只在临时检出中设置版本，侧栏、脚本头和标签使用同一个版本。重新运行同一次工作流不会递增版本。手动验证会占用运行编号。用 `node dev/release-version.js 1` 可以预演第一次发布。只改文档时可在提交信息中加入 `[skip ci]`。
 
-每版的说明可以写在 `.github/releases/v版本号.md`，缺省时由 GitHub 生成。不要提交打包产物、加载器或本机配置。
+GitHub Release 标题使用正式脚本的 `@name` 和本次版本号。每版的说明可以写在 `.github/releases/v版本号.md`，缺省时由 GitHub 生成。不要提交打包产物、加载器或本机配置。
 
 ## 脚本站同步
 

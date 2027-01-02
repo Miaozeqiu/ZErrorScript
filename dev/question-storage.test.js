@@ -61,6 +61,41 @@ function sandbox(t, initial = null) {
   }
 }
 
+test('删除、拖回只写一次，保存失败或其他页改变清单时不误删、不覆盖', async t => {
+  const s = sandbox(t, record('a', ['甲', '乙']))
+  await s.parse('乙')
+  const original = s.list.items
+  s.full = true
+  assert.equal(s.list.remove(original, 1), false)
+  assert.equal(s.list.items, original)
+  assert.equal(s.list.returnable.length, 0)
+  assert.equal(s.list.undo, null)
+  s.full = false
+  s.change(record('b', ['乙', '甲'], 'move'), false)
+  assert.equal(s.list.remove(original, 1), false)
+  assert.deepEqual(s.titles(), ['乙', '甲'])
+  assert.equal(s.list.remove(s.list.items, 0), true)
+  const deleted = s.raw
+  assert.doesNotMatch(deleted, /乙/)
+  assert.equal(s.writes, 1)
+  const entry = s.list.returnable[0]
+  s.full = true
+  assert.equal(s.list.putBack(s.list.items, entry, 1), null)
+  assert.deepEqual(s.titles(), ['甲'])
+  s.full = false
+  s.change(record('c', ['甲', '丙']), false)
+  assert.equal(s.list.putBack(s.list.items, entry, 1), null)
+  assert.deepEqual(s.titles(), ['甲', '丙'])
+  assert.equal(s.list.undo, null)
+  s.change(deleted)
+  assert.equal(s.list.added, 0)
+  assert.equal(s.list.returnable.length, 1)
+  assert.equal(s.list.putBack(s.list.items, s.list.returnable[0], 1), 1)
+  assert.deepEqual(s.titles(), ['甲', '乙'])
+  assert.equal(s.writes, 2)
+  assert.equal(JSON.parse(s.raw).removed, undefined)
+})
+
 test('同一版本并发追加取并集，延迟通知、焦点恢复和清空不会回写旧题', async t => {
   const s = sandbox(t)
   await s.parse('甲')
@@ -76,7 +111,19 @@ test('同一版本并发追加取并集，延迟通知、焦点恢复和清空�
   document.dispatchEvent(new Event('visibilitychange'))
   assert.deepEqual(s.titles(), [])
   assert.equal(s.list.added, 0)
+  assert.equal(s.list.returnable.length, 1)
   assert.equal(s.writes, 2)
+})
+
+test('其他站点清空时，未加入过的原题不显示放回入口', async t => {
+  const s = sandbox(t, record('a', ['甲']))
+  await s.parse('乙')
+  s.change(record('b', [], 'clear'))
+  assert.equal(s.list.added, 0)
+  assert.equal(s.list.returnable.length, 0)
+  assert.equal(s.list.canAddPage, true)
+  s.change(record('c', ['甲'], 'restore'))
+  assert.equal(s.list.added, 1)
 })
 
 test('旧页面不会清空或撤销其他页刚保存的题目，追加先合并最新值', async t => {
@@ -107,6 +154,67 @@ test('上传中只处理本次确认的快照，结束后立即显示其他页�
   await nextTick()
   assert.deepEqual(s.titles(), ['丙'])
   assert.equal(s.writes, 0)
+})
+
+test('修改与排序同步到其他标签页，刷新后仍认得原题，新答案版本仍可加入', async t => {
+  const s = sandbox(t, record('start', ['甲', '乙']))
+  await s.parse('甲')
+  s.list.edit(s.list.items, 0, exportQuestion(question('改写的甲')))
+  s.list.move(s.list.items, 0, 1)
+  s.list.edit(s.list.items, 1, exportQuestion(question('定稿的甲')))
+  assert.deepEqual(s.titles(), ['乙', '定稿的甲'])
+  assert.equal(s.list.added, 0)
+  const saved = JSON.parse(s.raw)
+  assert.equal(saved.items[1].sourceId.length, 32)
+  s.change(record('clear', [], 'clear'))
+  s.change(JSON.stringify({ ...saved, id: 'reload' }))
+  assert.deepEqual(s.titles(), ['乙', '定稿的甲'])
+  assert.equal(s.list.available, 0)
+  assert.equal(s.list.uploadItems[1].title, '定稿的甲')
+  await s.parse({ ...question('甲'), answer: '2' })
+  assert.equal(s.list.added, 1)
+  assert.equal(s.writes, 3)
+})
+
+test('编辑时其他页改了顺序或追加新题可继续保存，原题被改或清空后不能覆盖', t => {
+  const s = sandbox(t, record('start', ['甲', '乙']))
+  const opened = s.list.items
+  const changed = exportQuestion(question('改写的甲'))
+  s.change(record('moved', ['乙', '丙', '甲'], 'move'), false)
+  assert.deepEqual(s.list.edit(opened, 0, changed), { index: 2 })
+  assert.deepEqual(s.titles(), ['乙', '丙', '改写的甲'])
+  s.list.restore()
+  assert.deepEqual(s.titles(), ['乙', '丙', '甲'])
+  const next = s.list.items
+  s.change(record('another', ['乙', '丙', '另一份修改'], 'edit'), false)
+  assert.match(s.list.edit(next, 2, changed).error, /已被修改/)
+  assert.deepEqual(s.titles(), ['乙', '丙', '另一份修改'])
+  assert.match(s.list.move(next, 2, 1).error, /清单已更新/)
+  s.change(record('clear', [], 'clear'))
+  assert.match(s.list.edit(next, 2, changed).error, /移除/)
+  assert.equal(s.writes, 2)
+  assert.deepEqual(s.titles(), [])
+})
+
+test('保存失败和上传期间都不会应用未写入的顺序或编辑，重试后只写一次', t => {
+  const s = sandbox(t, record('start', ['甲', '乙']))
+  const snapshot = s.list.items
+  const changed = exportQuestion(question('改写的甲'))
+  s.full = true
+  assert.match(s.list.move(snapshot, 0, 1).error, /保存失败/)
+  assert.match(s.list.edit(snapshot, 0, changed).error, /保存失败/)
+  s.full = false
+  s.paused.value = true
+  assert.ok(s.list.edit(snapshot, 0, changed).error)
+  assert.ok(s.list.move(snapshot, 1, 0).error)
+  assert.equal(s.list.undo, null)
+  assert.equal(s.list.items, snapshot)
+  assert.equal(s.writes, 0)
+  s.paused.value = false
+  s.list.edit(snapshot, 0, changed)
+  assert.equal(s.writes, 1)
+  assert.equal(s.list.syncError, '')
+  assert.deepEqual(s.titles(), ['改写的甲', '乙'])
 })
 
 test('跨站读取保留原图地址且恢复上传字段，拒绝无关或不可用于图片的地址', async t => {

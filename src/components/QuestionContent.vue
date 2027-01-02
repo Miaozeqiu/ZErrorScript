@@ -1,8 +1,11 @@
 <template>
   <div class="ze-preview-question">
     <div class="ze-preview-meta">
-      <span>{{ index ? '第 ' + index + ' 小题' : '第 ' + number + ' 题' }} · {{ types[question.type] || '题目' }}</span>
-      <span v-if="status">{{ status }}</span>
+      <div class="ze-preview-label">
+        <span>{{ index ? '第 ' + index + ' 小题' : '第 ' + number + ' 题' }} · {{ types[question.type] || '题目' }}</span>
+        <span v-if="status">{{ status }}</span>
+      </div>
+      <slot name="actions" />
     </div>
     <div class="ze-preview-title"><QuestionText :text="question.title" :question="question" /></div>
     <div v-if="options.length" class="ze-preview-options" :class="{ 'is-short': shortOptions }" role="list">

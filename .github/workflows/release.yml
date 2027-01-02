@@ -71,7 +71,9 @@ jobs:
             if [[ -f ".github/releases/$TAG.md" ]]; then
               notes=(--notes-file ".github/releases/$TAG.md")
             fi
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "ZError 题库上传 ${TAG#v}" "${notes[@]}" --draft
+            script_name=$(sed -nE 's|^// @name[[:space:]]+||p; /^\/\/ ==\/UserScript==/q' "$asset")
+            test -n "$script_name"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$script_name ${TAG#v}" "${notes[@]}" --draft
             release=$(gh release view "$TAG" --json targetCommitish,isDraft,assets)
           fi
           if ! jq -e --arg sha "$GITHUB_SHA" '.targetCommitish == $sha' <<< "$release" >/dev/null; then

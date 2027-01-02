@@ -41,6 +41,27 @@ button.zerror-question-action {
   cursor: pointer;
 }
 
+[data-ze-returnable] { cursor: grab; }
+button.zerror-question-action[data-zerror-question="return"] {
+  --ze-edge: #d69a34;
+  --ze-hover: #ffed9e;
+  color: #773b16;
+  background: linear-gradient(#ffef9b, #ffdb64);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-drag: element;
+}
+button.zerror-question-action[data-zerror-question="return"]::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  margin-right: 11px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 -5px, 0 5px, 5px -5px, 5px 0, 5px 5px;
+}
+button.zerror-question-action[data-zerror-question="return"]:active { cursor: grabbing; }
+
 /* 展开前后为同一控件保留空间，避免右侧操作跟着移动。 */
 button.zerror-question-action[aria-expanded] { min-width: calc(4em + 22px); }
 .zerror-note[data-zerror-question] .zerror-note__image {

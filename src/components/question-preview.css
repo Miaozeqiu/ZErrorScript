@@ -10,7 +10,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: calc(var(--ze-view-padding) + 1px) 1px 4px 4px;
+  padding: calc(var(--ze-view-padding) + 1px) 0 4px;
   gap: 6px;
   font-size: 16px;
 }
@@ -28,7 +28,7 @@
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 #zerror-window-root .ze-count-chip,
@@ -40,7 +40,7 @@
 }
 #zerror-window-root .ze-count-chip {
   min-width: 40px;
-  padding-block: 5px;
+  padding-block: 6px;
   text-align: center;
   color: var(--ze-blue);
 }
@@ -92,6 +92,27 @@
   --ze-tint: var(--ze-apply);
   --ze-cap: url('../assets/panel/apply.png');
 }
+#zerror-window-root .ze-return-hint {
+  width: 100%;
+  font: 800 14px/30px var(--ze-font);
+  color: var(--ze-blue);
+  text-align: center;
+}
+#zerror-window-root .ze-preview-item[data-drop] > .ze-preview-question {
+  position: relative;
+}
+#zerror-window-root .ze-preview-item[data-drop] > .ze-preview-question::after {
+  content: '';
+  position: absolute;
+  inset-inline: -12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ze-blue);
+  box-shadow: 0 1px 2px #fff9dc;
+  pointer-events: none;
+}
+#zerror-window-root .ze-preview-item[data-drop="before"] > .ze-preview-question::after { top: -20px; }
+#zerror-window-root .ze-preview-item[data-drop="after"] > .ze-preview-question::after { bottom: -20px; }
 #zerror-window-root .ze-preview-question {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -108,18 +129,87 @@
 }
 #zerror-window-root .ze-preview-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 4px;
+  gap: 5px;
   white-space: normal;
   font-size: 12px;
   color: var(--ze-pencil);
 }
-#zerror-window-root .ze-preview-meta span:first-child {
+#zerror-window-root .ze-preview-label {
+  display: flex;
+  margin-right: auto;
+  min-width: 0;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+}
+#zerror-window-root .ze-preview-label span:first-child {
   font: 800 13px/1.4 var(--ze-font);
   color: var(--ze-blue);
 }
+#zerror-window-root .ze-question-tools {
+  position: relative;
+  flex: none;
+  margin: -4px 0 1px;
+  user-select: none;
+}
+#zerror-window-root .ze-question-tools .ze-question-more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 9px;
+  background: linear-gradient(#fff8e1, #fae5b9);
+  color: var(--ze-blue);
+  box-shadow: inset 0 1px 1px #fffdf5, 0 1.5px 1px #aa6d3261, 0 3px 5px #93561e1c;
+}
+#zerror-window-root .ze-question-more:disabled { opacity: .5; box-shadow: none; }
+#zerror-window-root .ze-question-tools .ze-question-more:is(:focus-visible, :enabled:hover) { background: var(--ze-focus-face); }
+#zerror-window-root .ze-question-tools .ze-question-more:is(:enabled:active, [aria-expanded="true"]) {
+  box-shadow: var(--ze-sunken);
+  background: var(--ze-apply);
+}
+#zerror-window-root .ze-preview-item:has(.ze-question-menu) { z-index: 1; }
+#zerror-window-root .ze-question-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  width: 92px;
+  padding: 5px;
+  border-radius: 15px;
+  background: var(--ze-menu-face);
+  box-shadow: var(--ze-menu-shadow);
+  transform-origin: right top;
+  animation: ze-menu-open 140ms cubic-bezier(.2,.75,.25,1);
+}
+#zerror-window-root .ze-question-menu.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: right bottom;
+}
+#zerror-window-root .ze-question-menu.is-beside {
+  right: calc(100% + 6px);
+  width: 96px;
+  padding: 3px;
+  border-radius: 12px;
+  grid-template-columns: 1fr 1fr;
+  transform-origin: right center;
+}
+#zerror-window-root .ze-question-menu button {
+  height: 34px;
+  border-radius: 10px;
+  color: var(--ze-blue);
+  font: 800 14px/1.3 var(--ze-font);
+  text-align: center;
+}
+#zerror-window-root .ze-question-menu .ze-question-remove { color: #a53f22; }
+#zerror-window-root .ze-question-menu.is-beside button { height: 30px; }
+#zerror-window-root .ze-question-menu button:is(:hover, :focus-visible) { background: var(--ze-apply); }
+#zerror-window-root .ze-question-menu .ze-question-remove:is(:hover, :focus-visible) { background: #ffdbb0; }
+#zerror-window-root .ze-question-menu button:active { box-shadow: var(--ze-sunken); }
 #zerror-window-root .ze-preview-title {
   font: 700 15px/1.45 var(--ze-font);
   color: #503521;

@@ -20,18 +20,18 @@
   font-size: 15px;
   letter-spacing: normal;
 }
-#zerror-window-root .ze-export-format {
+#zerror-window-root .ze-select {
   --ze-format-width: 78px;
   flex: 0 0 var(--ze-format-width);
 }
-#zerror-window-root .ze-export-format .ze-icon {
+#zerror-window-root .ze-select .ze-icon {
   position: absolute;
   right: 8px;
   top: calc(50% - 6.5px);
   color: var(--ze-blue);
   pointer-events: none;
 }
-#zerror-window-root .ze-export-format select {
+#zerror-window-root .ze-select select {
   appearance: none;
   display: block;
   width: 100%;
@@ -43,13 +43,14 @@
   font: 900 14px/1.25 var(--ze-font);
   border-radius: inherit;
 }
+#zerror-window-root .ze-export-format select { line-height: 1; }
 @supports (appearance: base-select) and selector(::picker(select)) {
-  #zerror-window-root .ze-export-format select,
-  #zerror-window-root .ze-export-format select::picker(select) { appearance: base-select; }
-  #zerror-window-root .ze-export-format select { display: flex; align-items: center; justify-content: center; }
-  #zerror-window-root .ze-export-format select::picker-icon { display: none; }
-  #zerror-window-root .ze-export-format select:open + .ze-icon { transform: rotate(180deg); }
-  #zerror-window-root .ze-export-format select::picker(select) {
+  #zerror-window-root .ze-select select,
+  #zerror-window-root .ze-select select::picker(select) { appearance: base-select; }
+  #zerror-window-root .ze-select select { display: flex; align-items: center; justify-content: center; }
+  #zerror-window-root .ze-select select::picker-icon { display: none; }
+  #zerror-window-root .ze-select select:open + .ze-icon { transform: rotate(180deg); }
+  #zerror-window-root .ze-select select::picker(select) {
     min-width: 112px;
     padding: 5px;
     margin-block: 6px;
@@ -58,7 +59,7 @@
     background: var(--ze-menu-face);
     box-shadow: var(--ze-menu-shadow);
   }
-  #zerror-window-root .ze-export-format option {
+  #zerror-window-root .ze-select option {
     display: flex;
     align-items: center;
     min-height: 34px;
@@ -67,29 +68,29 @@
     color: var(--ze-blue);
     cursor: pointer;
   }
-  #zerror-window-root .ze-export-format option::checkmark { order: 1; margin-left: auto; }
+  #zerror-window-root .ze-select option::checkmark { order: 1; margin-left: auto; }
   /* 显式覆盖浏览器的悬停底色，只有已选格式带凸起的底板。 */
-  #zerror-window-root .ze-export-format option:not(:checked):hover {
+  #zerror-window-root .ze-select option:not(:checked):hover {
     background: transparent;
     color: var(--ze-menu-hover);
   }
-  #zerror-window-root .ze-export-format option:checked {
+  #zerror-window-root .ze-select option:checked {
     background: var(--ze-apply);
     color: #944318;
     box-shadow: var(--ze-raised);
   }
-  #zerror-window-root .ze-export-format option:not(:checked):focus-visible {
+  #zerror-window-root .ze-select option:not(:checked):focus-visible {
     background: var(--ze-focus-face);
     color: var(--ze-menu-hover);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (transition-behavior: allow-discrete) and selector(select:open::picker(select)) {
-    #zerror-window-root .ze-export-format .ze-icon {
+    #zerror-window-root .ze-select .ze-icon {
       transition: transform 150ms cubic-bezier(.2,.75,.25,1);
     }
     /* 菜单左边与按钮对齐，缩放中心对准按钮。退场时保留顶层直到淡出结束。 */
-    #zerror-window-root .ze-export-format select::picker(select) {
+    #zerror-window-root .ze-select select::picker(select) {
       --ze-folded: translateY(6px) scale(.94);
       transform-origin: calc(var(--ze-format-width) / 2) bottom;
       transform: var(--ze-folded);
@@ -98,14 +99,14 @@
       transition: opacity 130ms ease-out, transform 130ms cubic-bezier(.2,.75,.25,1),
         display 130ms allow-discrete, overlay 130ms allow-discrete;
     }
-    #zerror-window-root .ze-export-format select:open::picker(select) {
+    #zerror-window-root .ze-select select:open::picker(select) {
       transform: none;
       opacity: 1;
       pointer-events: auto;
       transition-duration: 140ms, 180ms, 180ms, 180ms;
     }
     @starting-style {
-      #zerror-window-root .ze-export-format select:open::picker(select) {
+      #zerror-window-root .ze-select select:open::picker(select) {
         transform: var(--ze-folded);
         opacity: 0;
       }

@@ -1,18 +1,24 @@
 <template>
-  <Sidebar v-model:page="activeTab" @dismiss="closeUpload(false)">
+  <Sidebar v-model:page="activeTab" @dismiss="dismissDialogs"
+    @dragover="dragOver" @dragleave="dragLeave" @drop="drop">
     <template v-if="activeTab === 'upload'">
-      <div v-if="questionList.syncError" class="ze-feedback ze-error" role="alert">
+      <div v-if="questionList.syncError && !sortEntry" class="ze-feedback ze-error" role="alert">
         {{ questionList.syncError }}
         <button v-if="questionList.readFailed" type="button" @click="questionList.sync">重试</button>
       </div>
       <div v-if="parseError" class="ze-feedback ze-error" role="status">
         {{ parseError }}<button type="button" @click="scheduleParse(0)">重试</button>
       </div>
+      <QuestionSort v-if="sortEntry" :entry="sortEntry" :list="questionList"
+        :disabled="saving || questionList.readFailed" @done="finishSort" />
       <QuestionPreview
-        v-if="listCount" :questions="questionList.items" :statuses="previewStatuses"
-        :counts="readyForUpload ? counts : null"
+        v-else-if="listCount" ref="preview" :questions="questionList.items" :statuses="previewStatuses"
+        :counts="readyForUpload ? counts : null" :disabled="saving || questionList.readFailed || exportBar?.generating"
+        :drop-index="dropIndex" @remove="removeQuestion" @edit="openQuestion" @sort="sortEntry = $event"
       />
-      <ExportBar v-else-if="questionList.pageCount || questionList.undo" :list="questionList" :disabled="busy" />
+      <div v-else-if="dropIndex != null" class="ze-cap ze-return-hint" role="status">松开加入清单</div>
+      <ExportBar v-else-if="questionList.pageCount || questionList.undo" ref="exportBar" :list="questionList"
+        :disabled="busy" @restore="focusQuestion" />
       <div v-else-if="isParsing || parseQueued" class="ze-hint" role="status">正在读取题目…</div>
       <div v-else-if="!parseError" class="ze-hint">打开作业或测验详情页后，可以在这里添加题目</div>
     </template>
@@ -73,8 +79,8 @@
 
     <ImageViewer v-if="viewer" :src="viewer" @close="viewer = ''" />
 
-    <template v-if="activeTab === 'upload' && listCount" #actions>
-      <ExportBar :list="questionList" :disabled="busy" />
+    <template v-if="activeTab === 'upload' && listCount && !sortEntry" #actions>
+      <ExportBar ref="exportBar" :list="questionList" :disabled="busy" @restore="focusQuestion" />
       <div v-if="reviewUpload" class="ze-feedback" role="status">清单已更新，请重新确认上传</div>
       <div v-if="uploadResult" class="ze-feedback" :class="{ 'ze-error': uploadResult.failed }" role="status">
         <template v-if="uploadResult.failed">
@@ -94,8 +100,12 @@
       </button>
     </template>
 
-    <template v-if="uploadOpen && activeTab === 'upload'" #overlay>
-      <UploadDialog :count="listCount" :creating="!!paperDraft" :uploading="isUploading || !!paperDraft?.saving"
+    <template v-if="(uploadOpen || questionAction) && activeTab === 'upload'" #overlay>
+      <QuestionDialog v-if="questionAction" :action="questionAction" :list="questionList" :disabled="saving"
+        @close="closeQuestion" />
+      <SidebarDialog v-else name="upload" :heading="paperDraft ? '新建试卷' : '上传题目'"
+        :note="!paperDraft && listCount ? '清单共 ' + listCount + ' 题' : ''"
+        :close-label="paperDraft ? '取消新建试卷' : '关闭上传弹窗'" :locked="isUploading || !!paperDraft?.saving"
         @close="paperDraft ? finishPaperDraft() : closeUpload()">
         <div v-if="!uploadAccess" class="ze-idle">
           {{ token ? campusMessage : '登录后就可以上传题目了' }}
@@ -190,7 +200,7 @@
             type="button" class="ze-cap ze-action ze-secondary" @click="closeUpload()">关闭</button>
           <button v-else type="button" disabled class="ze-cap ze-action">确认上传</button>
         </template>
-      </UploadDialog>
+      </SidebarDialog>
     </template>
   </Sidebar>
 </template>
@@ -201,6 +211,8 @@ import PanelIcon from './components/PanelIcon.js'
 import Sidebar from './components/Sidebar.vue'
 import CampusLibrary from './components/CampusLibrary.vue'
 import QuestionPreview from './components/QuestionPreview.vue'
+import { useQuestionReturn } from './components/useQuestionReturn.js'
+import QuestionSort from './components/QuestionSort.vue'
 import ImageViewer from './components/ImageViewer.vue'
 import ExportBar from './components/ExportBar.vue'
 import { useQuestionList } from './components/useQuestionList.js'
@@ -208,7 +220,8 @@ import { useQuestionImages } from './components/useQuestionImages.js'
 import { hasLocalImage } from './utils/question-images.js'
 import { campusUrl, certificationUrl } from './utils/question-bank.js'
 import ChoiceField from './components/ChoiceField.vue'
-import UploadDialog from './components/UploadDialog.vue'
+import SidebarDialog from './components/SidebarDialog.vue'
+import QuestionDialog from './components/QuestionDialog.vue'
 import { clearQuestionUI, setQuestionState } from './parsers/ui.js'
 import { observeQuestions } from './parsers/observe.js'
 import { addQuestionToExam, hasAnswer, loadExistingQuestions, needsUpload } from './parsers/chaoxing/import.js'
@@ -673,8 +686,46 @@ function closeUpload(restoreFocus = true) {
   if (restoreFocus) nextTick(() => uploadTrigger.value?.focus({ preventScroll: true }))
 }
 
+const preview = ref(null)
+const exportBar = ref(null)
+const questionAction = shallowRef(null)
+const sortEntry = shallowRef(null)
+function dismissDialogs() {
+  preview.value?.closeMenu()
+  closeUpload(false)
+  questionAction.value = null
+  sortEntry.value = null
+}
+
+function openQuestion(index) {
+  if (saving.value || uploadOpen.value || questionAction.value) return
+  questionAction.value = { index, snapshot: questionList.items }
+}
+
+function closeQuestion(index) {
+  const action = questionAction.value
+  questionAction.value = null
+  focusQuestion({ mode: 'edit', index: index ?? action.index }, index != null)
+}
+
+function focusQuestion(target, reveal = true) {
+  if (target) nextTick(() => preview.value?.focusAction(target.mode, target.index, reveal))
+}
+
+function removeQuestion(snapshot, index) {
+  if (!questionList.remove(snapshot, index)) return
+  if (!listCount.value) nextTick(() => exportBar.value?.focusUndo())
+  else focusQuestion({ mode: 'edit', index: Math.min(index, listCount.value - 1) }, false)
+}
+
+function finishSort(index) {
+  sortEntry.value = null
+  // 完整题卡比单行题干高得多，直接回到刚调整的题，避免从头滚过整份试卷。
+  nextTick(() => preview.value?.focusAction('sort', index, true, true))
+}
+
 function openUpload() {
-  if (saving.value || !questionList.sync() || !listCount.value) return
+  if (saving.value || sortEntry.value || questionAction.value || !questionList.sync() || !listCount.value) return
   reviewUpload.value = false
   uploadOpen.value = true
   if (!questionList.pageCount && canUpload.value) scheduleParse(0)
@@ -734,6 +785,9 @@ const viewer = ref('')
 provide('showQuestionImage', src => { viewer.value = src })
 watch(activeTab, () => { viewer.value = '' })
 const listCount = computed(() => questionList.items.length)
+const returnBlocked = computed(() => activeTab.value !== 'upload' || busy.value || questionList.readFailed ||
+  !!(viewer.value || uploadOpen.value || questionAction.value || sortEntry.value || exportBar.value?.generating))
+const { dropIndex, dragOver, dragLeave, drop } = useQuestionReturn(questionList, preview, returnBlocked, focusQuestion)
 const localBank = computed(() => localCatalog?.getBank(selectedCourseId.value, selectedFolderId.value))
 const canUpload = computed(() => !!listCount.value && (localCatalog
   ? !!localBank.value
@@ -788,6 +842,7 @@ const previewStatuses = computed(() => {
 })
 
 watch(() => questionList.items, () => {
+  if (listCount.value < 2) sortEntry.value = null
   if (activeTab.value === 'upload') viewer.value = ''
   uploadResult.value = null
   uploadStates.clear()

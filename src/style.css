@@ -1,6 +1,8 @@
 @import './components/question-preview.css';
+@import './components/question-sort.css';
 @import './components/export-bar.css';
 @import './components/upload-dialog.css';
+@import './components/question-dialog.css';
 @import './components/campus-library.css';
 
 /* 只作用于脚本自己的侧边栏和传送到 body 的下拉列表。 */
@@ -71,7 +73,7 @@
   -webkit-text-fill-color: currentColor;
 }
 
-#zerror-window-root :is(button, input, select, a) {
+#zerror-window-root :is(button, input, select, textarea, a) {
   appearance: none;
   text-decoration: none;
   box-shadow: none;
@@ -90,7 +92,7 @@
 #zerror-window-root :is(button:enabled, a):hover { filter: brightness(1.045); }
 #zerror-window-root :is(button:enabled, a):active { transform: translateY(2px); filter: brightness(.97); }
 /* 焦点只改变控件表面，保持原有内凹和凸起的阴影。 */
-#zerror-window-root :is(button, input, select, option, a, [role="slider"]):focus { outline: none; }
+#zerror-window-root :is(button, input, select, textarea, option, a, [role="slider"]):focus { outline: none; }
 #zerror-window-root :is(button, a):focus-visible { filter: brightness(.94) saturate(1.6); }
 #zerror-window-root :is(.ze-paper-name, .ze-library-search input):focus { background: var(--ze-focus-face); }
 #zerror-window-root :is(button, select):disabled { cursor: default; }
@@ -363,7 +365,7 @@
   flex: none;
   cursor: pointer;
 }
-#zerror-window-root :is(.ze-picker, .ze-export-format) {
+#zerror-window-root :is(.ze-picker, .ze-select) {
   position: relative;
   height: var(--ze-control-height);
   border-radius: 14px;
@@ -377,7 +379,7 @@
   align-items: center;
   margin-left: 4px;
 }
-#zerror-window-root :is(.ze-picker:not(.is-disabled), .ze-export-format):hover,
+#zerror-window-root :is(.ze-picker:not(.is-disabled), .ze-select):hover,
 #zerror-window-root .ze-picker.is-open {
   background: #fbefcf;
 }
@@ -397,7 +399,7 @@
   text-shadow: var(--ze-relief);
 }
 #zerror-window-root .ze-input:focus { cursor: text; }
-#zerror-window-root :is(.ze-picker, .ze-export-format):focus-within {
+#zerror-window-root :is(.ze-picker, .ze-select):focus-within {
   background: var(--ze-focus-face);
 }
 #zerror-window-root .ze-input::placeholder { color: var(--ze-blue); opacity: 1; font-size: 15px; }

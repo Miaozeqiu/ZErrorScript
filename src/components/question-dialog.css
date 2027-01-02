@@ -1,0 +1,157 @@
+#zerror-window-root .ze-question-dialog {
+  --ze-control-height: 32px;
+}
+#zerror-window-root .ze-question-fields,
+#zerror-window-root .ze-edit-section {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#zerror-window-root .ze-question-fields .ze-question-fields {
+  padding-top: 12px;
+  border-top: 1px dashed #af76378c;
+}
+#zerror-window-root .ze-edit-section { gap: 7px; }
+#zerror-window-root .ze-edit-heading,
+#zerror-window-root .ze-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#zerror-window-root .ze-edit-heading {
+  justify-content: space-between;
+  padding-left: 3px;
+}
+#zerror-window-root .ze-edit-heading button {
+  padding: 4px 6px;
+  color: var(--ze-blue);
+  font: 800 13px/1.4 var(--ze-font);
+  border-radius: 8px;
+}
+#zerror-window-root .ze-edit-heading button:is(:hover, :focus-visible),
+#zerror-window-root .ze-edit-row button:is(:hover, :focus-visible) {
+  color: var(--ze-menu-hover);
+  text-decoration: underline;
+}
+#zerror-window-root .ze-edit-heading .ze-edit-type {
+  --ze-format-width: 102px;
+  border-radius: 11px;
+  background: var(--ze-paper);
+}
+#zerror-window-root .ze-edit-type select::picker(select) {
+  max-height: min(320px, 45vh);
+  overscroll-behavior: contain;
+}
+#zerror-window-root .ze-edit-row b {
+  min-width: 20px;
+  flex: none;
+  font-size: 13px;
+  text-align: center;
+}
+#zerror-window-root .ze-edit-row button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 32px;
+  color: var(--ze-pencil);
+}
+#zerror-window-root .ze-question-fields .ze-edit-input {
+  display: block;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 35px;
+  padding: 8px 10px;
+  background: var(--ze-paper);
+  border-radius: 11px;
+  box-shadow: var(--ze-sunken);
+  color: #503521;
+  font: 600 14px/1.45 var(--ze-font);
+  letter-spacing: normal;
+  text-align: left;
+  user-select: text;
+  cursor: text;
+  caret-color: var(--ze-blue);
+  flex: 1 1 auto;
+  max-height: 30vh;
+  overflow-y: auto;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #d9a23c transparent;
+}
+#zerror-window-root .ze-question-fields textarea { resize: vertical; }
+@supports (field-sizing: content) {
+  #zerror-window-root .ze-question-fields textarea { field-sizing: content; resize: none; }
+}
+#zerror-window-root .ze-question-fields .ze-edit-title {
+  min-height: 60px;
+  font-size: 15px;
+}
+#zerror-window-root .ze-question-fields .ze-edit-answer { color: var(--ze-moss); }
+#zerror-window-root .ze-question-fields textarea::placeholder,
+#zerror-window-root .ze-edit-rich[data-empty]::before { color: #896546; }
+#zerror-window-root .ze-edit-rich[data-empty]::before {
+  content: attr(aria-placeholder);
+  position: absolute;
+  pointer-events: none;
+}
+#zerror-window-root .ze-question-fields .ze-edit-input:focus { background: var(--ze-focus-face); }
+#zerror-window-root .ze-edit-rich { position: relative; }
+#zerror-window-root .ze-edit-rich img {
+  display: inline-block;
+  vertical-align: middle;
+  box-sizing: content-box;
+  margin: 2px 1px 4px;
+  padding: 4px;
+  width: auto;
+  height: auto;
+  max-width: min(calc(100% - 10px), var(--ze-image-width, 100%));
+  max-height: min(108px, 19vh);
+  object-fit: contain;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 2px 1px #b36f2559, 0 3px 6px #85482a2b;
+  color: var(--ze-blue);
+  cursor: pointer;
+}
+#zerror-window-root .ze-edit-option img { max-height: 52px; }
+#zerror-window-root .ze-edit-rich img.is-inline {
+  max-height: 36px;
+  padding: 2px 3px;
+  border-radius: 6px;
+}
+#zerror-window-root .ze-edit-rich img.is-pending {
+  position: relative;
+  overflow: hidden;
+  max-width: calc(100% - 10px);
+  font: 800 12px/1.6 var(--ze-font);
+}
+#zerror-window-root .ze-edit-rich img.is-pending::before {
+  content: attr(alt);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: white;
+}
+#zerror-window-root .ze-edit-rich img:hover {
+  box-shadow: 0 2px 1px #d39137, 0 4px 8px #a15b2540;
+}
+#zerror-window-root .ze-edit-rich img::selection { background: #f5c53270; }
+@media (max-height: 580px) {
+  #zerror-window-root .ze-question-body { padding-block: 10px; }
+  #zerror-window-root .ze-question-fields { gap: 8px; }
+  #zerror-window-root .ze-edit-section { gap: 5px; }
+  #zerror-window-root .ze-question-fields .ze-edit-input { padding-block: 6px; }
+  #zerror-window-root .ze-question-fields .ze-edit-title { min-height: 56px; }
+  #zerror-window-root .ze-edit-option img { max-height: 44px; }
+}
+#zerror-window-root .ze-question-actions .ze-error {
+  padding: 0 3px 9px;
+  text-align: center;
+  font-size: 13px;
+}

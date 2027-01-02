@@ -104,8 +104,45 @@ const labels = {
 
 // 单题和批量操作共用同一颗按钮，重新解析后不保留题目节点。
 const actions = new WeakMap()
+const origins = new WeakMap()
 export function setQuestionState(question, state) {
   actions.get(question)?.(state)
+}
+
+// 原题节点仅用于当前页面的交互，不进入清单、导出或上传数据。
+export function attachReturnHandle(question, index, { start, end, putBack }) {
+  const title = origins.get(question)
+  if (!title?.isConnected) return
+  injectStyles(title.ownerDocument)
+  const button = createButton(title, 'zerror', 'return')
+  button.textContent = '拖回清单'
+  button.title = '拖到两题之间，或点击放回原位'
+  button.setAttribute('aria-label', '将本页第 ' + (index + 1) + ' 题放回清单')
+  button.draggable = true
+  // 站点可能复制包含手柄的题干再重绘，记住改动之前的拖动属性。
+  const original = title.getAttribute('data-ze-returnable') ?? title.getAttribute('draggable') ?? 'unset'
+  title.draggable = true
+  title.setAttribute('data-ze-returnable', original)
+  function onStart(event) {
+    if (event.target !== title && event.target !== button) return
+    start(event, button)
+  }
+  function onClick(event) {
+    event.stopPropagation()
+    putBack()
+  }
+  button.addEventListener('click', onClick)
+  title.addEventListener('dragstart', onStart)
+  title.addEventListener('dragend', end)
+  return () => {
+    button.removeEventListener('click', onClick)
+    button.remove()
+    title.removeEventListener('dragstart', onStart)
+    title.removeEventListener('dragend', end)
+    title.removeAttribute('data-ze-returnable')
+    if (original === 'unset') title.removeAttribute('draggable')
+    else title.setAttribute('draggable', original)
+  }
 }
 
 export function renderQuestion(title, data, context, addQuestionToExam, {
@@ -113,7 +150,9 @@ export function renderQuestion(title, data, context, addQuestionToExam, {
   readCurrent,
   insertPanel = panel => title.after(panel),
 } = {}) {
-  if (!title || context.previewOnly || context.isCurrent?.() === false) return
+  if (!title || context.isCurrent?.() === false) return
+  origins.set(data, title)
+  if (context.previewOnly) return
   const doc = title.ownerDocument
   injectStyles(doc)
   const marker = createButton(title, prefix, 'marker')

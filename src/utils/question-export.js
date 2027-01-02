@@ -1,19 +1,29 @@
+import md5 from 'md5'
 import { answerLines, optionLabel } from './question-format.js'
 import { createDocx, createXlsx } from './office-export.js'
 import { createPdf } from './pdf-export.js'
 
 export const formats = { docx: 'Word', xlsx: 'Excel', pdf: 'PDF', txt: 'TXT', json: 'JSON' }
 
-// 同一道题在不同页面上可能使用不同的图片尺寸。
-export const questionKey = question => JSON.stringify(question, (key, value) => key === 'imageSizes' ? undefined : value)
+// 尺寸只影响排版。原题标记仅用于本机去重，不属于题目正文。
+const publicField = (key, value) => key === 'sourceId' ? undefined : value
+export const questionKey = question => JSON.stringify(question, (key, value) =>
+  key === 'imageSizes' ? undefined : publicField(key, value))
+
+// 手动修改后仍能认出原题，无需另存原文或大图。个人作答会随网页输入实时变化。
+export const sourceId = question => md5(question.personal
+  ? JSON.stringify(question, (key, value) =>
+      key === 'answers' || key === 'imageSizes' ? undefined : publicField(key, value))
+  : questionKey(question))
 
 // 按完整内容比对。保留原清单顺序、不同版本的答案、材料小题和个人作答。
 export function appendQuestions(saved, incoming) {
   const result = saved.slice()
   const seen = new Set(saved.map(questionKey))
+  const edited = new Set(saved.map(item => item.sourceId).filter(Boolean))
   for (const question of incoming) {
     const key = questionKey(question)
-    if (seen.has(key)) continue
+    if (seen.has(key) || (edited.size && edited.has(sourceId(question)))) continue
     result.push(question)
     seen.add(key)
   }
@@ -46,7 +56,7 @@ export function makeExport(questions, format, pictures) {
     })
     case 'pdf': return createPdf(questions, pictures)
     case 'txt': return new Blob(['\uFEFF', plainText(questions)], { type: 'text/plain;charset=utf-8' })
-    case 'json': return new Blob([JSON.stringify({ questions }, null, 2)], { type: 'application/json;charset=utf-8' })
+    case 'json': return new Blob([JSON.stringify({ questions }, publicField, 2)], { type: 'application/json;charset=utf-8' })
     default: throw new Error('不支持的文件格式')
   }
 }

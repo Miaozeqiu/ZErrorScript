@@ -19,9 +19,10 @@ before(async () => {
   code = bundle.output.find(chunk => chunk.isEntry).code
 })
 
-test('题库新站沿用原脚本标识，只启用题图接口，页面不显示学习侧栏', async t => {
+test('ZE Script 沿用原命名空间，题库新站只启用题图接口，不显示学习侧栏', async t => {
   const header = code.split('// ==/UserScript==')[0]
-  assert.match(header, /^\/\/ @name\s+ZError题库上传$/m)
+  assert.match(header, /^\/\/ @name\s+ZE Script - 学习通，Mooc，智慧职教网课题目导出与分享$/m)
+  assert.match(header, /^\/\/ @namespace\s+http:\/\/tampermonkey\.net\/$/m)
   assert.match(header, /^\/\/ @homepageURL\s+https:\/\/tiku\.zerrorai\.com\/$/m)
   assert.match(header, /^\/\/ @match\s+https:\/\/tiku\.zerrorai\.com\/\*$/m)
   assert.match(header, /^\/\/ @connect\s+tiku\.zerrorai\.com$/m)
@@ -212,6 +213,7 @@ test('校园题库按需读取课程、试卷和材料题，搜索和返回保�
   paperRows()[0].click()
   await until(() => by('.ze-library .ze-preview-item'))
   assert.equal(all('.ze-library .ze-preview-item').length, 1)
+  assert.equal(by('.ze-library .ze-question-more, .ze-library .ze-question-sort'), null)
   assert.deepEqual(all('.ze-library .ze-preview-title').map(el => el.textContent),
     [reading.Content, ...reading.children.map(child => child.Content)])
   const detail = by('.ze-library .ze-preview-item').textContent.replace(/\s/g, '')

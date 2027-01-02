@@ -150,6 +150,12 @@ function assertPreviewLayout(document, total) {
   assert.equal(document.querySelector('.ze-report'), null)
   assert.equal(preview.classList.contains('ze-cap'), false)
   assertQuestionNumber(document, total)
+  const bar = preview.querySelector('.ze-preview-bar')
+  assert.equal(bar.firstElementChild, bar.querySelector('.ze-preview-count'))
+  assert.doesNotMatch(bar.textContent, /题目清单/)
+  assert.equal(preview.querySelectorAll('.ze-question-sort').length, 1)
+  assert.equal(bar.lastElementChild, preview.querySelector('.ze-question-sort'))
+  assert.equal(bar.lastElementChild.textContent, '排序')
   const cards = preview.querySelectorAll('.ze-preview-item')
   assert.equal(cards.length, total)
   for (const card of cards) {
@@ -360,6 +366,401 @@ test('题号定位逐帧跟随，反向拖动、手动滚动、取消和切页�
   await waitFor(document, () => !document.querySelector('.ze-preview'))
   assert.equal(frames.size, 0)
   assert.equal(view.scrollTop, 0)
+})
+
+async function chooseQuestionAction(document, number, action) {
+  const trigger = document.querySelectorAll('.ze-question-more')[number - 1]
+  trigger.click()
+  await delay(0)
+  const menu = document.getElementById(trigger.getAttribute('aria-controls'))
+  assert.equal(menu.getAttribute('aria-label'), '第 ' + number + ' 题操作')
+  menu.querySelector('.ze-question-' + action).click()
+  await delay(0)
+  assert.equal(document.querySelector('.ze-question-menu'), null)
+}
+
+test('从题型右侧的更多菜单编辑题目，取消与校验不写入，保存后可撤销', async t => {
+  const { window } = new JSDOM(homework, {
+    url: 'https://mooc1.chaoxing.com/work/view',
+    runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  const by = selector => document.querySelector(selector)
+  const writes = []
+  let dispose
+  t.after(() => { dispose?.(); window.close() })
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', { get() { return this.textContent } })
+  window.__zerrorOnDispose = fn => { dispose = fn }
+  window.GM_getValue = () => writes.at(-1)
+  window.GM_setValue = (_, raw) => writes.push(raw)
+  window.eval(code)
+  await addFirstBatch(document, 4)
+  const more = by('.ze-preview-meta .ze-question-more')
+  assert.equal(document.querySelectorAll('.ze-preview-meta button').length, 4)
+  assert.equal(by('.ze-question-edit, .ze-question-remove'), null)
+  assert.equal(more.parentElement, by('.ze-preview-meta').lastElementChild)
+  assert.equal(more.getAttribute('aria-label'), '第 1 题的更多操作')
+  assert.equal(more.getAttribute('aria-haspopup'), 'menu')
+  assert.equal(more.getAttribute('aria-expanded'), 'false')
+  assert.equal(more.textContent.trim(), '')
+  assert.ok(more.querySelector('svg[aria-hidden="true"] path[fill="currentColor"][stroke="none"]'))
+  async function click(button) { button.click(); await delay(0) }
+  function fill(field, value) {
+    field.value = value
+    field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  }
+  await chooseQuestionAction(document, 1, 'edit')
+  const title = by('.ze-edit-title')
+  assert.equal(document.activeElement, title)
+  assert.equal(title.value, '2的平方是多少？')
+  assert.equal(by('.ze-dialog [aria-label="选项 C"]').value, '4')
+  assert.ok(by('.ze-view').hasAttribute('inert'))
+  fill(title, '丢弃的草稿')
+  title.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await delay(0)
+  assert.equal(by('.ze-dialog'), null)
+  assert.equal(document.activeElement, more)
+  assert.equal(by('.ze-preview-title').textContent, '2的平方是多少？')
+  await chooseQuestionAction(document, 1, 'edit')
+  fill(by('.ze-edit-title'), ' ')
+  await click(by('.ze-question-save'))
+  assert.match(by('.ze-question-dialog [role="alert"]').textContent, /题干/)
+  assert.equal(writes.length, 1)
+  fill(by('.ze-edit-title'), '选出 <b>偶数</b>')
+  fill(by('.ze-edit-type select'), 'multiple_choice')
+  await click(by('.ze-edit-heading button'))
+  assert.equal(document.activeElement, by('[aria-label="选项 D"]'))
+  fill(by('[aria-label="选项 D"]'), '6')
+  fill(by('.ze-edit-answer'), 'ACD')
+  await click(by('.ze-question-save'))
+  assert.equal(by('.ze-question-dialog, .ze-export-merge'), null)
+  assert.equal(writes.length, 2)
+  assert.match(by('.ze-preview-meta').textContent, /多选题/)
+  assert.equal(by('.ze-preview-title').textContent, '选出 <b>偶数</b>')
+  assert.equal(by('.ze-preview-title b'), null)
+  assert.equal(by('.ze-preview-answer strong').textContent, 'ACD')
+  assert.equal(by('main .mark_name').textContent, '单选题2的平方是多少？')
+  assert.deepEqual(JSON.parse(writes[1]).items[0].options, ['2', '3', '4', '6'])
+  await click(by('.ze-export-notice button'))
+  assert.equal(writes.length, 3)
+  assert.equal(by('.ze-preview-title').textContent, '2的平方是多少？')
+  assert.equal(document.activeElement, more)
+  // 站点有时直接使用选项文字作为答案，清空并重输该选项仍保持关联。
+  await chooseQuestionAction(document, 1, 'edit')
+  fill(by('.ze-edit-answer'), '4')
+  const option = by('[aria-label="选项 C"]')
+  option.focus()
+  fill(option, '')
+  fill(option, '四')
+  await delay(0)
+  assert.equal(by('.ze-edit-answer').value, '四')
+  option.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
+  await delay(0)
+  assert.equal(by('.ze-question-dialog'), null)
+  assert.equal(by('.ze-preview-answer strong').textContent, '四')
+})
+
+async function openSortList(t) {
+  const { window } = new JSDOM(homework, {
+    url: 'https://mooc1.chaoxing.com/work/view',
+    runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  const by = selector => document.querySelector(selector)
+  const writes = []
+  let dispose, current, listener
+  t.after(() => { dispose?.(); window.close() })
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', { get() { return this.textContent } })
+  window.__zerrorOnDispose = fn => { dispose = fn }
+  window.GM_getValue = (key, fallback) => key === listKey ? current : fallback
+  window.GM_setValue = (key, raw) => {
+    assert.equal(key, listKey)
+    current = raw
+    writes.push(JSON.parse(raw))
+  }
+  window.GM_addValueChangeListener = (key, fn) => {
+    if (key === listKey) listener = fn
+    return 0
+  }
+  window.eval(code)
+  await addFirstBatch(document, 4)
+  const { view, checkNumber } = setupQuestionSlider(window)
+  const titles = (selector = '.ze-sort-title') => [...document.querySelectorAll(selector)].map(el => el.textContent)
+  const original = titles('.ze-preview-title')
+  async function click(button) { button.click(); await delay(0) }
+  await click(by('.ze-preview-bar .ze-question-sort'))
+  const rows = [...document.querySelectorAll('.ze-sort-row')]
+  by('.ze-sort-bar').getBoundingClientRect = () => new window.DOMRect(0, 100, 260, 44)
+  let captured
+  rows.forEach((row, index) => {
+    row.getBoundingClientRect = () => new window.DOMRect(0, 152 + 52 * index - view.scrollTop, 260, 44)
+    row.setPointerCapture = id => { captured = id }
+    row.hasPointerCapture = id => captured === id
+    row.releasePointerCapture = () => { captured = null }
+  })
+  function pointer(type, y, row = rows[0], x = 140) {
+    const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+    row.dispatchEvent(Object.assign(event, { pointerId: 2, isPrimary: true }))
+  }
+  async function key(key) {
+    document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await delay(0)
+  }
+  async function remote(items) {
+    const previous = current
+    current = JSON.stringify({ schema: 2, id: 'other', items })
+    listener(listKey, previous, current, true)
+    await delay(0)
+  }
+  return { window, document, by, view, titles, original, rows, writes, pointer, click, key, checkNumber, remote }
+}
+
+test('每题只有一个三点按钮，菜单互斥，键盘、点击外部、滚动与跨页更新均可收起', async t => {
+  const { window, document, by, view, writes, click, key, remote } = await openSortList(t)
+  await click(by('.ze-sort-done'))
+  const [first, second] = document.querySelectorAll('.ze-question-more')
+  const menu = () => by('.ze-question-menu[role="menu"]')
+  await click(first)
+  assert.equal(first.getAttribute('aria-expanded'), 'true')
+  assert.equal(menu().id, first.getAttribute('aria-controls'))
+  assert.deepEqual([...menu().querySelectorAll('[role="menuitem"]')].map(b => b.textContent), ['编辑', '删除'])
+  assert.equal(document.activeElement, by('.ze-question-edit'))
+  await key('ArrowDown')
+  assert.equal(document.activeElement, by('.ze-question-remove'))
+  await key('Escape')
+  assert.equal(menu(), null)
+  assert.equal(document.activeElement, first)
+  await key('ArrowUp')
+  assert.equal(document.activeElement, by('.ze-question-remove'))
+  await key('Home')
+  assert.equal(document.activeElement, by('.ze-question-edit'))
+  await click(second)
+  assert.equal(document.querySelectorAll('.ze-question-menu').length, 1)
+  assert.equal(first.getAttribute('aria-expanded'), 'false')
+  assert.equal(second.getAttribute('aria-expanded'), 'true')
+  await click(second)
+  assert.equal(menu(), null)
+  await click(second)
+  by('main').dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }))
+  await delay(0)
+  assert.equal(menu(), null)
+  await click(first)
+  view.dispatchEvent(new window.Event('scroll'))
+  await delay(0)
+  assert.equal(menu(), null)
+  await click(first)
+  const stale = by('.ze-question-remove')
+  await remote(writes[0].items.slice().reverse())
+  assert.equal(menu(), null)
+  await click(stale)
+  assert.equal(writes.length, 1)
+  assert.equal(by('.ze-preview-title').textContent, writes[0].items[3].title)
+})
+
+test('删除单题后仅其原题可拖回，取消不写入，松手按插入线排序，末题删除后仍可撤销', async t => {
+  const { window, document, by, writes, click, titles, original } = await openSortList(t)
+  await click(by('.ze-sort-done'))
+  const source = by('.questionLi:nth-child(2) .mark_name')
+  const handle = () => by('[data-zerror-question="return"]')
+  const current = () => titles('.ze-preview-title')
+  const undo = () => click(by('.ze-export-notice button'))
+  assert.equal(handle(), null)
+  await chooseQuestionAction(document, 2, 'remove')
+  assert.deepEqual(current(), [original[0], original[2], original[3]])
+  assert.equal(by('.ze-export-merge'), null)
+  assert.match(by('.ze-export').textContent, /3 题/)
+  assert.equal(handle().parentElement, source)
+  assert.equal(handle().draggable, true)
+  assert.equal(source.draggable, true)
+  assert.equal(document.querySelectorAll('[data-ze-returnable]').length, 1)
+  assert.equal(writes.length, 2)
+  const data = new Map()
+  const dataTransfer = {
+    get types() { return [...data.keys()] },
+    setData: (key, value) => data.set(key, value), getData: key => data.get(key),
+  }
+  function fire(target, type, y = 0) {
+    const event = new window.MouseEvent(type, { clientY: y, bubbles: true, cancelable: true })
+    target.dispatchEvent(Object.assign(event, { dataTransfer }))
+    return event.defaultPrevented
+  }
+  const sidebar = by('.ze-sidebar')
+  const cards = [...document.querySelectorAll('.ze-preview-item')]
+  cards.forEach((card, i) => { card.getBoundingClientRect = () => new window.DOMRect(0, i * 100, 260, 90) })
+  assert.equal(fire(sidebar, 'dragover'), false)
+  fire(handle(), 'dragstart')
+  assert.doesNotMatch(JSON.stringify([...data]), /偶数|AC/)
+  assert.equal(fire(sidebar, 'dragover', 20), true)
+  await delay(0)
+  assert.ok(by('.ze-preview-item:first-child[data-drop="before"]'))
+  fire(handle(), 'dragend')
+  await delay(0)
+  assert.equal(by('[data-drop]'), null)
+  assert.equal(fire(sidebar, 'drop'), false)
+  assert.equal(writes.length, 2)
+  fire(source, 'dragstart')
+  fire(sidebar, 'dragover', 195)
+  await delay(0)
+  assert.ok(by('.ze-preview-item:nth-child(3)[data-drop="before"]'))
+  assert.match(by('.ze-return-hint').textContent, /第 3 题/)
+  assert.equal(fire(sidebar, 'drop', 195), true)
+  await delay(0)
+  assert.equal(writes.length, 3)
+  assert.deepEqual(current(), [original[0], original[2], original[1], original[3]])
+  assert.equal(handle(), null)
+  assert.equal(source.hasAttribute('draggable'), false)
+  await undo()
+  await click(handle())
+  assert.deepEqual(current(), original)
+  for (let i = 0; i < 4; i++) await chooseQuestionAction(document, 1, 'remove')
+  assertEmptyList(document)
+  assert.equal(document.activeElement, by('.ze-export-notice button'))
+  assert.equal(document.querySelectorAll('[data-zerror-question="return"]').length, 4)
+  await undo()
+  assert.deepEqual(current(), [original[3]])
+  await chooseQuestionAction(document, 1, 'remove')
+  fire(handle(), 'dragstart')
+  assert.equal(fire(sidebar, 'dragover'), true)
+  await delay(0)
+  assert.match(by('.ze-return-hint').textContent, /加入清单/)
+  fire(sidebar, 'drop')
+  await delay(0)
+  assert.deepEqual(current(), [original[0]])
+})
+
+test('顶部排序按钮从当前题进入，完成后恢复题号和按钮焦点，只有一题时禁用', async t => {
+  const { document, by, writes, click, checkNumber, remote, key } = await openSortList(t)
+  await click(by('.ze-sort-done'))
+  assertPreviewLayout(document, 4)
+  by('.ze-locate').focus()
+  await key('End')
+  await key('ArrowLeft')
+  checkNumber(3)
+  await click(by('.ze-question-sort'))
+  assert.equal(document.activeElement, by('.ze-sort-row.is-selected'))
+  assert.equal(by('.ze-sort-row.is-selected .ze-sort-number').textContent, '3.')
+  await click(by('.ze-sort-done'))
+  checkNumber(3)
+  assert.equal(document.activeElement, by('.ze-preview-bar .ze-question-sort'))
+  await remote(writes[0].items.slice(0, 1))
+  assertPreviewLayout(document, 1)
+  assert.equal(by('.ze-question-sort').disabled, true)
+  assert.equal(by('.ze-question-more').disabled, false)
+  await click(by('.ze-question-sort'))
+  assert.equal(by('.ze-sort-list'), null)
+  assert.equal(writes.length, 1)
+})
+
+test('单行排序只显示题干，拖动时动态让位，松手保存一次，可连续拖放、撤销并回到题卡', async t => {
+  const { document, by, titles, original, rows, writes, pointer, click, checkNumber } = await openSortList(t)
+  assert.deepEqual(titles(), original)
+  assert.equal(by('.ze-preview-item, .ze-dialog, .ze-metrics, .ze-export, .ze-upload-open'), null)
+  assert.equal(by('.ze-preview-meta, .ze-preview-options, .ze-preview-answer, .ze-question-more, .ze-question-sort'), null)
+  assert.equal(document.activeElement, rows[0])
+  pointer('pointerdown', 174)
+  pointer('pointermove', 177)
+  await delay(0)
+  assert.equal(by('.is-moving'), null)
+  pointer('pointermove', 278)
+  await delay(0)
+  assert.equal(by('.is-moving'), rows[0])
+  assert.equal(rows[1].dataset.shift, '-1')
+  assert.deepEqual(titles('.ze-sort-number'), ['3.', '1.', '2.', '4.'])
+  assert.deepEqual(titles(), original)
+  assert.equal(writes.length, 1)
+  pointer('pointerup', 330)
+  await delay(0)
+  const moved = [...original.slice(1), original[0]]
+  assert.deepEqual(titles(), moved)
+  assert.deepEqual(writes[1].items.map(q => q.title), moved)
+  assert.equal(writes.length, 2)
+  assert.equal(by('.is-moving, [data-shift]'), null)
+  assert.equal(document.activeElement, rows[3])
+  pointer('pointerdown', 330, rows[3])
+  pointer('pointerup', 226, rows[3])
+  await delay(0)
+  assert.deepEqual(titles(), [original[1], original[0], ...original.slice(2)])
+  await click(by('.ze-sort-undo'))
+  assert.deepEqual(titles(), moved)
+  assert.equal(document.activeElement, rows[3])
+  await click(by('.ze-sort-done'))
+  assertPreviewLayout(document, 4)
+  assert.deepEqual(titles('.ze-preview-title'), moved)
+  checkNumber(4)
+  assert.equal(document.activeElement, by('.ze-preview-bar .ze-question-sort'))
+  assert.equal(writes.length, 4)
+  assert.ok(by('.ze-export') && by('.ze-upload-open'))
+})
+
+test('排序压平题干换行，图片链接、选项和材料小题不占额外一行，退出后恢复原题', async t => {
+  const { by, titles, writes, remote, click } = await openSortList(t)
+  const src = 'https://p.ananas.chaoxing.com/ananas/latex/example.png'
+  const [first, second, third] = writes[0].items
+  const title = '第一行\n第二行\t' + src
+  await remote([{ ...first, title, imageUrls: [src] }, { ...second, title: '材料题干', children: [third] }])
+  assert.deepEqual(titles(), ['第一行 第二行 【公式】', '材料题干'])
+  assert.equal(by('.ze-sort-row').title, '第一行 第二行 【公式】')
+  assert.doesNotMatch(by('.ze-sort-list').textContent, /https:|圆周率|暂无答案/)
+  await click(by('.ze-sort-done'))
+  assert.match(by('.ze-preview-title').textContent, /第一行\n第二行/)
+  assert.equal(titles('.ze-preview-title')[2], third.title)
+  assert.equal(writes.length, 1)
+})
+
+test('排序时停在边缘继续滚动，取消、移出侧栏、外部更新都不会写入过期顺序', async t => {
+  const { window, by, view, titles, original, rows, writes, pointer, key, remote } = await openSortList(t)
+  let frame
+  window.requestAnimationFrame = cb => { frame = cb; return 1 }
+  window.cancelAnimationFrame = () => { frame = null }
+  pointer('pointerdown', 174)
+  pointer('pointermove', 517)
+  frame(0)
+  const after = view.scrollTop
+  frame(16)
+  assert.ok(after > 0 && view.scrollTop > after)
+  await key('Escape')
+  assert.equal(frame, null)
+  assert.equal(view.scrollTop, 0)
+  assert.deepEqual(titles(), original)
+  pointer('pointerdown', 174)
+  pointer('pointermove', 278)
+  pointer('pointerup', 278, rows[0], -20)
+  pointer('pointerdown', 174)
+  pointer('pointermove', 278)
+  pointer('pointercancel', 278)
+  await delay(0)
+  assert.deepEqual(titles(), original)
+  assert.equal(by('.is-moving'), null)
+  pointer('pointerdown', 174)
+  pointer('pointermove', 278)
+  await remote([...writes[0].items].reverse())
+  pointer('pointerup', 278)
+  await delay(0)
+  assert.equal(by('.is-moving'), null)
+  assert.deepEqual(titles(), [...original].reverse())
+  assert.equal(writes.length, 1)
+  assert.match(by('.ze-sort [role="alert"]').textContent, /清单已更新/)
+  await remote([])
+  assert.equal(by('.ze-sort'), null)
+  assertEmptyList(window.document)
+})
+
+test('排序键盘操作同步题号，首尾不越界，退出后撤销定位回原题', async t => {
+  const { by, titles, original, rows, writes, key, click, checkNumber } = await openSortList(t)
+  await key('ArrowUp')
+  await key('Home')
+  assert.equal(writes.length, 1)
+  await key('ArrowDown')
+  assert.deepEqual(titles(), [original[1], original[0], ...original.slice(2)])
+  assert.equal(by('.is-selected'), rows[1])
+  await key('End')
+  await key('ArrowDown')
+  assert.equal(writes.length, 3)
+  await key('Escape')
+  checkNumber(4)
+  await click(by('.ze-export-notice button'))
+  checkNumber(2)
+  assert.deepEqual(titles('.ze-preview-title'), [original[1], original[0], ...original.slice(2)])
 })
 
 function assertUploadClosed(document) {
@@ -1235,8 +1636,8 @@ test('学习通与 MOOC 共享脚本清单，跨站追加去重、替换、清�
     function write(key, value) {
       const previous = storage.get(key)
       changes.push(key)
-      // 加入、追加、替换、清空和撤销各写一次，收到通知后再回写会造成循环。
-      if (key !== listKey || changes.length > 5) {
+      // 加入、追加、删除、放回、替换、清空和撤销各写一次，收到通知后再回写会造成循环。
+      if (key !== listKey || changes.length > 7) {
         blocked.push(key)
         return
       }
@@ -1340,6 +1741,23 @@ test('学习通与 MOOC 共享脚本清单，跨站追加去重、替换、清�
   assert.equal(mooc.by('.ze-export-merge'), null)
   assert.equal(changes.length, 2)
 
+  // 在学习通删除慕课的题，原站立即可放回，重开标签仍只显示一个拖动手柄。
+  await chooseQuestionAction(cx.document, 2, 'remove')
+  await assertShared(combined.filter(title => title !== week))
+  const handle = '[data-zerror-question="return"]'
+  await mooc.until(() => mooc.by(handle))
+  assert.equal(cx.by(handle), null)
+  assert.equal(mooc.by('.ze-export-merge'), null)
+  mooc.close()
+  mooc = openMooc()
+  await mooc.until(() => mooc.by(handle))
+  assert.equal(mooc.document.querySelectorAll(handle).length, 1)
+  assert.ok(mooc.by(handle).parentElement.textContent.includes(week))
+  mooc.by(handle).click()
+  await assertShared(combined)
+  assert.equal(mooc.by(handle), null)
+  assert.equal(changes.length, 4)
+
   mooc.by('main').innerHTML = moocQuestion(hour, '60')
   await waitForNewQuestions(mooc.document, 1, blocked)
   mooc.by('.ze-export-replace').click()
@@ -1367,7 +1785,7 @@ test('学习通与 MOOC 共享脚本清单，跨站追加去重、替换、清�
   await other.until(() => other.titles().length === 1)
   assert.deepEqual(other.titles(), [hour])
   other.close()
-  assert.equal(changes.length, 5)
+  assert.equal(changes.length, 7)
   cx.close()
   mooc.close()
   assert.equal(listeners.size, 0)
@@ -1427,6 +1845,17 @@ test('正式版未登录可预览并导出材料、多个填空和无答案题�
   assert.match(body, /第 1 小题.*填空题.*写出两个数.*第 1 空0.*第 2 空3.14/)
   assert.match(body, /第 2 小题.*判断题.*这两个数相等.*错/)
   assert.doesNotMatch(body, /###|暂无答案/)
+  assert.equal(reading.querySelectorAll('.ze-question-more').length, 1)
+  await chooseQuestionAction(window.document, 1, 'edit')
+  await waitFor(window.document, () => by('.ze-edit-answer'))
+  const secondBlank = by('[aria-label="第 1 小题第 2 空"]')
+  assert.equal(secondBlank.value, '3.14')
+  secondBlank.value = '3.1416'
+  secondBlank.dispatchEvent(new window.Event('input', { bubbles: true }))
+  by('.ze-question-save').click()
+  await waitFor(window.document, () => !by('.ze-question-dialog'))
+  assert.match(reading.textContent, /第 2 空3\.1416.*第 2 小题/)
+  assert.equal(by('.ze-export-merge'), null)
   assert.equal(shortAnswer.querySelector('.ze-preview-title').textContent, '如何表示 <b>粗体</b>？')
   assert.equal(shortAnswer.querySelector('.ze-preview-title b'), null)
   assert.match(shortAnswer.querySelector('.ze-preview-answer').textContent, /暂无答案/)
@@ -1611,6 +2040,85 @@ test('双指缩放后松开一指可继续平移，抬手不误触全图', async
   assert.equal(scale, 2)
   assert.ok(Math.abs(x - 40) < 0.01)
   assert.ok(Math.abs(y - 20) < 0.01)
+})
+
+test('图文编辑框将原图嵌入题干、选项和答案，图片迟到不打断输入，保存后还原网址与联动答案', async t => {
+  const sample = '<section class="questionLi">' +
+    '<div class="mark_name"><span class="colorShallow">单选题</span>若<img src="/formula.svg" height="24">，选择图形</div>' +
+    '<ul class="mark_letter"><li>A. <img src="/a.png"></li><li>B. <img src="/b.png"></li></ul>' +
+    '<div class="rightAnswerContent"><img src="/b.png"></div></section>'
+  const { window } = new JSDOM(sample, {
+    url: 'https://mooc1.chaoxing.com/work/view', runScripts: 'outside-only', virtualConsole: new VirtualConsole(),
+  })
+  const { document } = window
+  const by = selector => document.querySelector(selector)
+  const store = new Map(), loads = []
+  let dispose
+  t.after(() => { dispose?.(); window.close() })
+  Object.assign(window, {
+    __zerrorOnDispose: fn => { dispose = fn },
+    GM_getValue: (key, fallback) => store.get(key) ?? fallback,
+    GM_setValue: (key, value) => store.set(key, value),
+    Image: class {
+      naturalWidth = 120
+      naturalHeight = 48
+      removeAttribute() {}
+      set src(value) { loads.push(() => this.onload()) }
+    },
+  })
+  window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} })
+  window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA=='
+  window.eval(code)
+  await addFirstBatch(document, 1)
+  const saved = () => JSON.parse(store.get(listKey)).items[0]
+  const original = saved()
+  await chooseQuestionAction(document, 1, 'edit')
+  await waitFor(document, () => by('.ze-edit-title img'))
+  const title = by('.ze-edit-title')
+  const formula = title.querySelector('img')
+  assert.equal(document.activeElement, title)
+  assert.equal(title.getAttribute('role'), 'textbox')
+  assert.equal(by('.ze-edit-pictures'), null)
+  assert.equal(document.querySelectorAll('.ze-edit-option img').length, 2)
+  assert.ok(by('.ze-edit-answer img'))
+  assert.doesNotMatch(by('.ze-question-fields').textContent, /【图|https:|\uFFFC/)
+  // 加载前先输入一段尚未确认的中文，图片就绪后仍然使用同一文本节点。
+  title.prepend('已知')
+  const text = title.firstChild
+  title.dispatchEvent(new window.InputEvent('input', { bubbles: true, isComposing: true }))
+  for (const load of loads) load()
+  await waitFor(document, () => formula.src.startsWith('data:'))
+  assert.equal(title.firstChild, text)
+  assert.equal(title.querySelector('img'), formula)
+  assert.ok(formula.classList.contains('is-inline'))
+  title.dispatchEvent(new window.CompositionEvent('compositionend', { bubbles: true }))
+  formula.click()
+  const selection = window.getSelection()
+  assert.equal(selection.getRangeAt(0).cloneContents().querySelectorAll('img').length, 1)
+  const clipboard = new Map()
+  const copy = new window.Event('copy', { bubbles: true, cancelable: true })
+  copy.clipboardData = { setData: (key, data) => clipboard.set(key, data) }
+  title.dispatchEvent(copy)
+  assert.equal(copy.defaultPrevented, true)
+  assert.equal(clipboard.get('text/plain'), '【图1】')
+  assert.doesNotMatch([...clipboard.values()].join(''), /https:|data:image|<img/)
+  const option = by('[aria-label="选项 B"]')
+  option.focus()
+  option.append(' 第二幅图')
+  option.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await delay(0)
+  assert.ok(by('.ze-edit-answer img'))
+  assert.match(by('.ze-edit-answer').textContent, /第二幅图/)
+  by('.ze-question-save').click()
+  await waitFor(document, () => !by('.ze-question-dialog'))
+  const item = saved()
+  assert.equal(item.title, '已知' + original.title)
+  assert.deepEqual(item.imageUrls, original.imageUrls)
+  assert.deepEqual(item.imageSizes, original.imageSizes)
+  assert.equal(item.options[1], original.options[1] + ' 第二幅图')
+  assert.deepEqual(item.answers, [item.options[1]])
+  assert.doesNotMatch(store.get(listKey), /<img|\uFFFC|data:image/)
+  assert.equal(document.querySelectorAll('.ze-preview-item img').length, 4)
 })
 
 test('dev:local 混合图片清单仅上传网络图题，读取失败时导出保留链接，临时图只在本机使用', async t => {

@@ -21,7 +21,7 @@ function legacyLocalImages() {
 }
 
 // 与 exportQuestion 使用同一组公开字段。不要把旧页面的对象、账号或试卷上下文带入新页面。
-function readQuestion({ type, title, options, answers, personal, children, imageUrls, imageSizes }, legacy) {
+function readQuestion({ type, title, options, answers, personal, children, imageUrls, imageSizes, sourceId }, legacy) {
   const strings = values => Array.isArray(values) && values.every(value => typeof value === 'string')
   if (typeof type !== 'string' || typeof title !== 'string' || typeof personal !== 'boolean' ||
       !strings(options) || !strings(answers) || !Array.isArray(children)) throw new Error('无效题目')
@@ -49,19 +49,21 @@ function readQuestion({ type, title, options, answers, personal, children, image
     title, options, answers, personal, children: children.map(child => readQuestion(child, legacy)),
     ...(imageUrls?.length ? { imageUrls } : {}),
     ...(sizes?.some(Boolean) ? { imageSizes: sizes } : {}),
+    ...(typeof sourceId === 'string' && /^[a-f0-9]{32}$/.test(sourceId) ? { sourceId } : {}),
   }
 }
 
 function decode(raw) {
   if (raw == null) return { id: '', items: [] }
-  const { id, parent, action, items, schema } = JSON.parse(raw)
+  const { id, parent, action, items, schema, removed } = JSON.parse(raw)
   if (typeof id !== 'string' || !Array.isArray(items)) throw new Error('无效清单')
-  return { id, parent, action, items: items.map(item => readQuestion(item, !schema)) }
+  return { id, parent, action, removed, items: items.map(item => readQuestion(item, !schema)) }
 }
 
 // 只把已确认题目放进脚本管理器。网页本身的存储按域隔离，不用于共享清单。
 export function useSharedQuestions({ paused, onRemote }) {
   const items = shallowRef([])
+  const removed = shallowRef(new Map())
   const syncError = shallowRef('')
   const readFailed = shallowRef(false)
   const enabled = typeof GM_getValue === 'function' && typeof GM_setValue === 'function'
@@ -69,12 +71,14 @@ export function useSharedQuestions({ paused, onRemote }) {
   let lastRaw = null
   let disposed = false
 
-  function commit(next, action) {
+  function commit(next, action, positions = removed.value) {
     if (disposed) return false
-    if (next === items.value) return true
+    if (next === items.value && positions === removed.value) return true
     if (enabled) {
       const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
       const snapshot = { schema: 2, id, parent: current.id, action, items: next }
+      // 在其他站点删除后，重新打开原网页也能放回。只同步来源标记和位置，不留一份已删题目。
+      if (positions.size) snapshot.removed = Object.fromEntries(positions)
       const previous = lastRaw
       try {
         lastRaw = JSON.stringify(snapshot)
@@ -87,6 +91,7 @@ export function useSharedQuestions({ paused, onRemote }) {
       }
     }
     syncError.value = ''
+    removed.value = positions
     items.value = next
     return true
   }
@@ -106,9 +111,11 @@ export function useSharedQuestions({ paused, onRemote }) {
       const previous = current
       current = incoming
       lastRaw = raw
+      removed.value = new Map(Object.entries(incoming.removed ?? {}).filter(([id, index]) =>
+        /^[a-f0-9]{32}$/.test(id) && Number.isSafeInteger(index) && index >= 0))
       items.value = incoming.items
       syncError.value = ''
-      onRemote(incoming.items)
+      onRemote(incoming.action, previous.items)
 
       // 两个标签页从同一版本同时追加时，按固定顺序合并。清空、替换和撤销不能带回旧题。
       if (previous.action === 'append' && incoming.action === 'append' &&
@@ -151,5 +158,5 @@ export function useSharedQuestions({ paused, onRemote }) {
       if (listener != null && typeof GM_removeValueChangeListener === 'function') GM_removeValueChangeListener(listener)
     })
   }
-  return { items, syncError, readFailed, sync, commit }
+  return { items, removed, syncError, readFailed, sync, commit }
 }

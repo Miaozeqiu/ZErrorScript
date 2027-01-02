@@ -18,15 +18,15 @@
       class="ze-export-use-page" :disabled="busy" @click="decide('use-page')">
       {{ list.available === list.pageCount ? '导入本页' : '去重后导入 ' + list.available + ' 题' }}
     </button>
-    <div v-if="list.undo && !list.added" role="status" class="ze-export-notice">
+    <div v-if="list.undo && (!list.added || list.undo.focus)" role="status" class="ze-export-notice">
       {{ list.undo.message }}
-      <button type="button" :disabled="busy" @click="list.restore">撤销</button>
+      <button ref="undoButton" type="button" :disabled="busy" @click="emit('restore', list.restore())">撤销</button>
     </div>
     <div v-if="error" role="alert" class="ze-hint ze-error">{{ error }}</div>
     <div v-if="list.items.length" class="ze-export-row">
       <button type="button" class="ze-export-clear" :disabled="busy"
         title="清空所有页面共用的题目清单" @click="decide('clear')">清空</button>
-      <span class="ze-export-format">
+      <span class="ze-select ze-export-format">
         <select v-model="list.format" aria-label="导出格式" :disabled="generating">
           <option v-for="(label, value) in formats" :key="value" :value="value">{{ label }}</option>
         </select>
@@ -46,7 +46,10 @@ import { downloadExport, formats, makeExport } from '../utils/question-export.js
 import { imageSources, isWebImage } from '../utils/question-images.js'
 
 const props = defineProps({ list: { type: Object, required: true }, disabled: Boolean })
+const emit = defineEmits(['restore'])
 const generating = ref(false)
+const undoButton = ref(null)
+defineExpose({ generating, focusUndo: () => undoButton.value?.focus({ preventScroll: true }) })
 const images = inject('questionImages')
 const progress = computed(() => {
   const sources = [...imageSources(props.list.items)]

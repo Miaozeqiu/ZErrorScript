@@ -6,8 +6,8 @@ import { version } from './package.json'
 import { bankHost, bankOrigin } from './src/utils/question-bank.js'
 
 const icon = readFileSync(resolve(__dirname, 'src/assets/panel/monkey-32.png'), 'base64')
-// 保持脚本站 5270 现有脚本的安装标识和更新来源。
-const scriptName = 'ZError题库上传'
+// 更名后仍使用脚本猫的原条目 5270 作为更新来源。
+const scriptName = 'ZE Script - 学习通，Mooc，智慧职教网课题目导出与分享'
 const installURL = `https://scriptcat.org/scripts/code/5270/${encodeURIComponent(scriptName)}.user.js`
 
 // 在转译完成后写入脚本头，避免 esbuild 删除 @match、@grant 等注释。
