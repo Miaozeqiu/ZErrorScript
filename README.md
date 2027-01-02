@@ -3,10 +3,10 @@
 <div align="center">
 
 [![最新版本][release-badge]][release]
-[![构建状态][build-badge]][build]
+[![GitHub 星标数][stars-badge]][repository]
 [![脚本猫累计安装量][installs-badge]][scriptcat]
 
-**把几次作业合成一份复习卷**<br>
+**导出作业和测验，分享给同学**<br>
 学习通 · 中国大学 MOOC · 智慧职教
 
 **安装**　[脚本猫][scriptcat] · [Greasy Fork][greasyfork] · [GitHub][download]
@@ -15,22 +15,23 @@
 
 </div>
 
-用 ZE Script 把题目、配图和答案**一起导出**，留着考前复习。也可以**上传到[校园题库](https://tiku.zerrorai.com/campus)**，分享给同学。
+- **导出到电脑**　用 Word 做笔记，用 PDF 打印。题图、公式和已有答案也能保留。
+- **分享给同学**　把题目上传到[校园题库](https://tiku.zerrorai.com/campus)，同学搜课程名就能找到试卷。
 
 <picture>
   <source media="(max-width: 520px)" srcset="docs/ze-script-panel.jpg">
-  <img src="docs/ze-script.jpg" alt="ZE Script 把作业里的分式、坐标图、选项和答案收进同一份清单。">
+  <img src="docs/ze-script.jpg" alt="ZE Script 侧栏里显示了三道题的公式、配图和答案，底部可以导出 PDF 或上传题目。">
 </picture>
 
-## 怎么用
+## 第一次使用
 
-先装 [脚本猫](https://scriptcat.org/) 或 [Tampermonkey](https://www.tampermonkey.net/)，再[安装 ZE Script][download]。
+1. 在浏览器里装好 [脚本猫](https://scriptcat.org/) 或 [Tampermonkey](https://www.tampermonkey.net/)，再[安装 ZE Script][download]。
+2. 打开作业或测验，点右侧的「加入」，预览题目和答案。
+3. 要下载文件，选好格式后点「导出」。要分享给同学，点「上传题目」，选好课程和试卷后确认上传。
 
-- **合并作业**　打开作业，点侧栏里的「加入」。下一份点「追加」，重复的题只收一次。
-- **自己复习**　想打印就导出 PDF，想做笔记就选 Word。也支持 Excel、TXT 和 JSON。
-- **分享给同学**　点「上传题目」，选好课程和试卷后确认上传。同学就能在校园题库里按课程找到这份卷子。
+导出支持 Word、PDF、Excel、TXT 和 JSON，**无需登录 ZError**。首次上传时，按提示登录、绑定学校并完成学生认证。
 
-导出不用登录 ZError。第一次上传时，按提示绑定学校并完成学生认证。
+跨页导出时，打开下一页点「追加」，重复的题只保留一份。
 
 [反馈问题][issues] · [开发指南](docs/development.md) · [更新日志][releases]
 
@@ -39,8 +40,8 @@
 [download]: https://github.com/Miaozeqiu/ZErrorScript/releases/latest/download/zerror.user.js
 [release]: https://github.com/Miaozeqiu/ZErrorScript/releases/latest
 [releases]: https://github.com/Miaozeqiu/ZErrorScript/releases
-[build]: https://github.com/Miaozeqiu/ZErrorScript/actions/workflows/release.yml
+[repository]: https://github.com/Miaozeqiu/ZErrorScript
 [issues]: https://github.com/Miaozeqiu/ZErrorScript/issues
 [release-badge]: https://img.shields.io/github/v/release/Miaozeqiu/ZErrorScript?label=%E7%89%88%E6%9C%AC&color=cb7218
-[build-badge]: https://img.shields.io/github/actions/workflow/status/Miaozeqiu/ZErrorScript/release.yml?branch=master&label=CI
+[stars-badge]: https://img.shields.io/github/stars/Miaozeqiu/ZErrorScript?style=flat&logo=github&label=%E6%98%9F%E6%A0%87&color=b67800
 [installs-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fscriptcat.org%2Fapi%2Fv2%2Fscripts%2F5270&query=%24.data.total_install&label=%E8%84%9A%E6%9C%AC%E7%8C%AB&suffix=+%E6%AC%A1%E5%AE%89%E8%A3%85&color=1677bc
